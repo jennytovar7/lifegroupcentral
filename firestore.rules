@@ -1,0 +1,136 @@
+rules_version = '2';
+
+// Life Group Central security rules.
+// Paste this whole file into Firebase console → Firestore Database → Rules, then Publish.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ▶ CHANGE THIS: the email address of the first church leadership account.
+    //   That person signs up in the app, confirms their email, and becomes leadership.
+    //   After that, invite other leaders from the app (All groups → Church leadership).
+    function bootstrapLeaders() {
+      return ['leader@example.com'];
+    }
+
+    function signedIn() { return request.auth != null; }
+    function verified() {
+      return signedIn() && request.auth.token.email_verified == true && request.auth.token.email is string;
+    }
+    function myEmail() { return request.auth.token.email.lower(); }
+
+    function isAdmin() {
+      return signedIn() && exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+    function roleRef(g) { return /databases/$(database)/documents/groups/$(g)/roles/$(request.auth.uid); }
+    function hasRole(g) { return signedIn() && exists(roleRef(g)); }
+    function roleOf(g) { return get(roleRef(g)).data.role; }
+    function isFull(g) { return isAdmin() || (hasRole(g) && roleOf(g) in ['overseer', 'mentor']); }
+    function isManager(g) { return isAdmin() || (hasRole(g) && roleOf(g) == 'overseer'); }
+    function isMember(g) { return isAdmin() || hasRole(g); }
+    function myMemberId(g) { return get(roleRef(g)).data.get('memberId', ''); }
+    function limitedRole(r) { return r in ['mentor', 'disciple', 'visitor']; }
+    function anyRole(r) { return r in ['overseer', 'mentor', 'disciple', 'visitor']; }
+
+    // ---------- church leadership ----------
+    match /admins/{uid} {
+      allow read: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow create: if signedIn() && request.auth.uid == uid && verified()
+        && (myEmail() in bootstrapLeaders()
+            || exists(/databases/$(database)/documents/leadershipInvites/$(myEmail())));
+      allow delete: if isAdmin() && request.auth.uid != uid;
+    }
+
+    match /leadershipInvites/{email} {
+      allow read: if isAdmin() || (verified() && myEmail() == email);
+      allow create, update: if isAdmin() && email == email.lower();
+      allow delete: if isAdmin() || (verified() && myEmail() == email);
+    }
+
+    // ---------- groups ----------
+    match /groups/{g} {
+      allow read: if signedIn();
+      allow create, delete: if isAdmin();
+      allow update: if isManager(g);
+
+      // Who belongs to the group, keyed by their user id.
+      match /roles/{uid} {
+        function inviteRef() { return /databases/$(database)/documents/groups/$(g)/invites/$(myEmail()); }
+        function acceptingInvite() {
+          return verified() && request.auth.uid == uid && exists(inviteRef())
+            && request.resource.data.role == get(inviteRef()).data.role
+            && request.resource.data.get('memberId', '') == get(inviteRef()).data.get('memberId', '');
+        }
+        allow read: if isFull(g) || (signedIn() && request.auth.uid == uid);
+        allow create: if (isAdmin() && anyRole(request.resource.data.role))
+          || (isManager(g) && limitedRole(request.resource.data.role))
+          || acceptingInvite();
+        allow update: if (isAdmin() && anyRole(request.resource.data.role))
+          || (isManager(g) && resource.data.role != 'overseer' && limitedRole(request.resource.data.role))
+          || (signedIn() && request.auth.uid == uid
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'email']));
+        allow delete: if isAdmin()
+          || (isManager(g) && resource.data.role != 'overseer')
+          || (signedIn() && request.auth.uid == uid);
+      }
+
+      // Pending invitations, keyed by lowercase email.
+      match /invites/{email} {
+        allow read: if isFull(g) || (verified() && myEmail() == email);
+        allow create, update: if email == email.lower() && (
+          (isAdmin() && anyRole(request.resource.data.role))
+          || (isManager(g) && limitedRole(request.resource.data.role)));
+        allow delete: if isAdmin()
+          || (isManager(g) && resource.data.role != 'overseer')
+          || (verified() && myEmail() == email);
+      }
+
+      // Names, roles and discipleship stage: everyone in the group.
+      match /members/{id} {
+        allow read: if isMember(g);
+        allow write: if isFull(g);
+      }
+      // Phone, email, birthday and notes: overseers, mentors and leadership only.
+      match /contacts/{id} { allow read, write: if isFull(g); }
+      match /tasks/{id} { allow read, write: if isFull(g); }
+      match /visitors/{id} { allow read, write: if isFull(g); }
+      match /dismissed/{id} { allow read, write: if isFull(g); }
+
+      match /weekly/{id} {
+        allow read: if isMember(g);
+        allow write: if isFull(g);
+      }
+      match /library/{id} {
+        allow read: if isMember(g);
+        allow write: if isFull(g);
+      }
+      match /verses/{id} {
+        allow read: if isMember(g);
+        allow create, delete: if isFull(g);
+        // Disciples and visitors may only tick who has memorized a verse.
+        allow update: if isFull(g) || (hasRole(g)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memorized', 'updated']));
+      }
+
+      match /prayers/{id} {
+        allow read: if isFull(g) || (hasRole(g)
+          && (resource.data.get('privacy', '') == 'Whole group' || resource.data.get('byUser', '') == request.auth.uid));
+        allow create: if isFull(g) || (hasRole(g) && request.resource.data.byUser == request.auth.uid);
+        allow update: if isFull(g) || (hasRole(g)
+          && resource.data.get('byUser', '') == request.auth.uid && request.resource.data.byUser == request.auth.uid);
+        allow delete: if isFull(g) || (hasRole(g) && resource.data.get('byUser', '') == request.auth.uid);
+      }
+
+      // Personal growth journal: leaders see all; a disciple sees entries about themselves.
+      match /growth/{id} {
+        allow read: if isFull(g) || (hasRole(g) && myMemberId(g) != ''
+          && resource.data.get('member', '') == myMemberId(g));
+        allow create: if isFull(g) || (hasRole(g) && myMemberId(g) != ''
+          && request.resource.data.member == myMemberId(g) && request.resource.data.byUser == request.auth.uid);
+        allow update: if isFull(g) || (hasRole(g)
+          && resource.data.get('byUser', '') == request.auth.uid && request.resource.data.byUser == request.auth.uid
+          && request.resource.data.member == resource.data.member);
+        allow delete: if isFull(g) || (hasRole(g) && resource.data.get('byUser', '') == request.auth.uid);
+      }
+    }
+  }
+}

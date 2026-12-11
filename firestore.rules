@@ -95,22 +95,18 @@ service cloud.firestore {
       match /visitors/{id} { allow read, write: if isFull(g); }
       match /dismissed/{id} { allow read, write: if isFull(g); }
 
+      // Weekly plan, including each week's memory verse.
       match /weekly/{id} {
         allow read: if isMember(g);
-        allow write: if isFull(g);
+        allow create, delete: if isFull(g);
+        // Disciples and visitors may only tick who has memorized the week's verse.
+        allow update: if isFull(g) || (hasRole(g)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memorized', 'updated']));
       }
       match /library/{id} {
         allow read: if isMember(g);
         allow write: if isFull(g);
       }
-      match /verses/{id} {
-        allow read: if isMember(g);
-        allow create, delete: if isFull(g);
-        // Disciples and visitors may only tick who has memorized a verse.
-        allow update: if isFull(g) || (hasRole(g)
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memorized', 'updated']));
-      }
-
       match /prayers/{id} {
         allow read: if isFull(g) || (hasRole(g)
           && (resource.data.get('privacy', '') == 'Whole group' || resource.data.get('byUser', '') == request.auth.uid));

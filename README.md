@@ -34,6 +34,15 @@ Phone numbers, emails, birthdays and notes are visible only to overseers, mentor
 2. In the repo: **Settings → Pages → Build and deployment → Deploy from a branch**, choose `main` and `/ (root)`, then **Save**. After a minute your site is at `https://<your-user>.github.io/<repo>/`.
 3. In Firebase, go to **Authentication → Settings → Authorized domains → Add domain** and add `<your-user>.github.io`.
 
+### Custom domain (lifegroupcentral.com)
+The `CNAME` file in this repo tells GitHub Pages to serve the site at `lifegroupcentral.com`.
+1. At your domain registrar, add these DNS records (delete any existing A/AAAA records for `@` first, such as a parking page):
+   - `A` records for `@`: `185.199.108.153`, `185.199.109.153`, `185.199.110.153`, `185.199.111.153`
+   - `AAAA` records for `@`: `2606:50c0:8000::153`, `2606:50c0:8001::153`, `2606:50c0:8002::153`, `2606:50c0:8003::153`
+   - `CNAME` record for `www`: `<your-user>.github.io`
+2. In the repo: **Settings → Pages → Custom domain**, enter `lifegroupcentral.com` and save. When the DNS check passes, tick **Enforce HTTPS** (the certificate can take up to an hour).
+3. In Firebase **Authorized domains**, also add `lifegroupcentral.com` and `www.lifegroupcentral.com`.
+
 ### 4. First sign-in
 1. Open the site and click **Create an account**, using the leadership email from step 2.
 2. Confirm your email from the link Firebase sends, then click **I've confirmed it**. You're now church leadership.

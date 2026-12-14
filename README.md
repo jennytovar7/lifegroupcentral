@@ -26,7 +26,7 @@ Phone numbers, emails, birthdays and notes are visible only to overseers, mentor
 
 ### 2. Connect the app
 1. Paste the config into `firebase-config.js` in place of `null`.
-2. Open `firestore.rules` and replace `leader@example.com` with the email of the first church leadership account.
+2. Open `firestore.rules` and check that `bootstrapLeaders()` lists the email of the first church leadership account (currently `lgcentralsupport@gmail.com`).
 3. In the Firebase console, open **Firestore Database → Rules**, paste the whole contents of `firestore.rules` and click **Publish**.
 
 ### 3. Put it online with GitHub Pages

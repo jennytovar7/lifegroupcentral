@@ -143,59 +143,30 @@ const dutyRows=w=>[['Host','host'],['Discussion lead','lead'],['Worship','worshi
 const dueTxt=t=>{if(!t.due)return'';const late=!t.done&&t.due<today();return `<span class="nw ${late?'late':'sub'}">${late?'Overdue · ':'Due '}${esc(fd(t.due))}</span>`};
 const editBtn=(col,r,label)=>canEditRec(col,r)?`<button class="lnk" data-edit="${col}:${esc(r.id)}">${esc(label)}</button>`:`<span class="ro">${esc(label)}</span>`;
 
-function home(){
- if(!full())return homeLite();
- const nm=nextMeeting(),open=st.tasks.filter(t=>!t.done).sort((a,b)=>String(a.due||'9').localeCompare(String(b.due||'9')));
- const pray=st.prayers.filter(p=>p.status!=='Answered').sort((a,b)=>String(b.date).localeCompare(String(a.date)));
- const vis=st.visitors.filter(v=>v.stage!=='Joined');
- const v=curVerse(),ans=st.prayers.filter(p=>p.status==='Answered').length;
- return `<div class="stats">
-  <div><b>${st.members.filter(m=>m.status!=='Inactive').length}</b>active members</div>
-  <div><b>${open.length}</b>open tasks</div>
-  <div><b>${pray.length}</b>praying for</div>
-  <div><b>${avgAtt()}</b>average attendance</div>
-  <div><b>${ans}</b>answered prayers</div>
-  <div><b>${vis.length}</b>visitors to follow up</div></div>
- <div class="grid3">
-  <section class="panel"><div class="hd"><h3>Next gathering</h3><a href="#weekly">Plan</a></div>
-   ${nm?`<div class="verse" style="font-size:26px;color:var(--acc)">${esc(fd(nm.date,{weekday:'long',month:'long',day:'numeric'}))}</div><p style="margin:0 0 6px;font-weight:600">${esc(nm.lesson||'Lesson to be chosen')}</p><div class="duty">${dutyRows(nm)}</div>${nm.notes?`<p class="sub">${esc(nm.notes)}</p>`:''}`:`<p class="empty">No upcoming meeting planned.</p><button class="btn" data-add="weekly">Plan a meeting</button>`}
-  </section>
-  <section class="panel"><div class="hd"><h3>Tasks due</h3><a href="#tasks">All tasks</a></div>
-   <ul class="l">${open.slice(0,5).map(t=>`<li><button class="chk" data-tog="${esc(t.id)}" aria-pressed="false" aria-label="Mark done"></button><div class="grow">${editBtn('tasks',t,t.title)}<div class="sub">${esc(mn(t.owner)||'Unassigned')} ${dueTxt(t)}</div></div></li>`).join('')||'<li class="empty">Nothing open. Well done.</li>'}</ul>
-  </section>
-  <section class="panel"><div class="hd"><h3>This week's memory verse</h3><a href="#scripture">Practise</a></div>
-   ${nm&&!nm.verse?`<p class="sub" style="margin-top:0"><span class="late">Not chosen yet</span> for ${esc(fd(nm.date,{weekday:'long',month:'short',day:'numeric'}))}.</p><button class="btn" data-setverse>Choose the verse</button>`:''}
-   ${v&&(!nm||nm.verse)?`<p class="verse" style="font-size:21px">${esc(v.verseText)}</p><p class="sub"><b>${esc(v.verse)}</b> · ${esc(vWhen(v))} · ${(v.memorized||[]).length} of ${activeN()} recited</p>`:''}${!v&&!nm?'<p class="empty">Plan a meeting and choose its memory verse.</p>':''}
-  </section>
-  <section class="panel"><div class="hd"><h3>Praying for</h3><a href="#prayer">Prayer log</a></div>
-   <ul class="l">${pray.slice(0,4).map(p=>`<li><div class="grow">${editBtn('prayers',p,p.request)}<div class="sub">${esc(p.who)} · ${esc(fd(p.date))}</div></div></li>`).join('')||'<li class="empty">No open requests.</li>'}</ul>
-  </section>
-  <section class="panel"><div class="hd"><h3>Visitor follow-up</h3><a href="#visitors">Pipeline</a></div>
-   <ul class="l">${vis.slice(0,4).map(x=>`<li><div class="av">${esc(ini(x.name))}</div><div class="grow">${editBtn('visitors',x,x.name)}<div class="sub">${esc(x.stage)}${x.next?' · '+esc(x.next):''}${x.follow?' · '+esc(mn(x.follow)):''}</div></div></li>`).join('')||'<li class="empty">Everyone is followed up.</li>'}</ul>
-  </section>
-  <section class="panel"><div class="hd"><h3>Reminders</h3><a href="#reminders">All reminders</a></div>
-   <ul class="l">${remList(7).slice(0,5).map(r=>`<li><div class="av ${r.n<0?'od':''}">${esc(ini(r.who))}</div><div class="grow"><b style="font-weight:600">${esc(r.title)}</b><div class="sub"><span class="${r.n<0?'late':''}">${esc(when(r.n))}</span> · ${esc(KIND[r.kind])}</div></div></li>`).join('')||'<li class="empty">Nothing coming up this week.</li>'}</ul>
-  </section>
- </div>`;
-}
-
-function homeLite(){
- const nm=nextMeeting(),v=curVerse(),pray=st.prayers.filter(p=>p.status!=='Answered'&&seeP(p)).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
- const m=mem(myMember());
- return `<p class="sub" style="margin:0 0 16px">You're in ${esc(group().name||'this group')} as a <b>${esc(RLABEL[myRole()])}</b>${m?` (${esc(m.name)})`:''}.</p>
- <div class="grid3">
-  <section class="panel"><div class="hd"><h3>Next gathering</h3><a href="#weekly">Schedule</a></div>
-   ${nm?`<div class="verse" style="font-size:26px;color:var(--acc)">${esc(fd(nm.date,{weekday:'long',month:'long',day:'numeric'}))}</div><p style="margin:0 0 6px;font-weight:600">${esc(nm.lesson||'Lesson to be chosen')}</p><p class="sub" style="margin:0">${esc([group().time,group().place].filter(Boolean).join(' · '))}</p><div class="duty">${dutyRows(nm)}</div>`:'<p class="empty">No upcoming meeting planned yet.</p>'}
-  </section>
-  <section class="panel"><div class="hd"><h3>This week's memory verse</h3><a href="#scripture">Practise</a></div>
-   ${v?`<p class="verse" style="font-size:21px">${esc(v.verseText)}</p><p class="sub"><b>${esc(v.verse)}</b> · ${esc(vWhen(v))}</p>${(v.memorized||[]).includes(myMember())?'<p class="okk" style="margin:0">You have it memorized</p>':''}`:'<p class="empty">Your leader hasn\'t chosen this week\'s verse yet.</p>'}
-  </section>
-  <section class="panel"><div class="hd"><h3>Praying for</h3><a href="#prayer">Prayer log</a></div>
-   <ul class="l">${pray.slice(0,4).map(p=>`<li><div class="grow"><b style="font-weight:600">${esc(p.request)}</b><div class="sub">${esc(p.who)} · ${esc(fd(p.date))}</div></div></li>`).join('')||'<li class="empty">No open requests.</li>'}</ul>
-   <button class="btn" data-add="prayers" style="margin-top:8px">Share a prayer request</button>
-  </section>
- </div>`;
-}
+const ICON={home:'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',cal:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',users:'<circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M16 4a4 4 0 0 1 0 8M22 21c0-3-2-5-5-6"/>',sprout:'<path d="M12 21v-9M12 12C12 7 8 4 3 4c0 5 4 8 9 8zM12 14c0-4 3-7 8-7 0 4-3 7-8 7z"/>',heart:'<path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/>',bell:'<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/>',book:'<path d="M12 6C10 4.5 6 4 3 5v14c3-1 7-.5 9 1 2-1.5 6-2 9-1V5c-3-1-7-.5-9 1zM12 6v14"/>',grid:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>'};
+const svg=(k,s=22)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]}</svg>`;
+const SECT=[['home','Home','Home','home',['home']],['meet','Gatherings','Meet','cal',['weekly','attendance','tasks']],['people','People','People','users',['members','visitors','people']],['grow','Grow','Grow','sprout',['mygrowth','growth','scripture','library']],['prayer','Prayer','Prayer','heart',['prayer']]];
+const VLABEL={...Object.fromEntries(VIEWS),mygrowth:'My growth',people:'Group access',overview:'All groups'};
+const greet=()=>{const h=new Date().getHours(),f=(me.name||'').split(/\s+/)[0];return (h<12?'Good morning':h<18?'Good afternoon':'Good evening')+(f?', '+f:'')};
+const DUTY=[['host','hosting'],['lead','leading the discussion'],['worship','leading worship'],['prayer','leading prayer time'],['snacks','bringing snacks'],['kids','on kids corner']];
+function faces(w){const ids=[...new Set(DUTY.map(([k])=>w[k]).filter(id=>id&&mem(id)))];if(!ids.length)return '';
+ return `<div class="faces" aria-label="Serving: ${esc(ids.map(mn).join(', '))}">${ids.slice(0,5).map(id=>`<span class="av" title="${esc(mn(id))}">${esc(ini(mn(id)))}</span>`).join('')}${ids.length>5?`<span class="av">+${ids.length-5}</span>`:''}</div>`}
+function homeHero(){const [ref,txt]=vodFor(new Date());return `<section class="hero home-hero"><div><div class="lbl">Verse of the day</div><blockquote>${esc(txt)}</blockquote><cite>${esc(ref)}</cite></div>${book}</section>`}
+function gatherCard(nm){const g=group(),m=myMember(),d=nm&&DUTY.find(([k])=>m&&nm[k]===m);
+ return `<article class="hc"><p class="hh">${svg('cal',20)}Next gathering</p>${nm?`<div class="when"><div class="dbox"><small>${esc(fd(nm.date,{weekday:'short'}).toUpperCase())}</small><b>${esc(pd(nm.date).getDate())}</b></div><div><p class="big">${esc(nm.lesson||'Lesson to be chosen')}</p><p class="sub">${esc([fd(nm.date,{month:'long',day:'numeric'}),g.time].filter(Boolean).join(' · '))}${d?` · <b style="color:var(--acc)">You're ${d[1]}</b>`:''}</p></div></div>${faces(nm)}`:`<p class="empty" style="padding:0">No gathering planned yet.</p>${full()?'<button class="btn" data-add="weekly">Plan a gathering</button>':''}`}<a class="more" href="#weekly">See the plan</a></article>`}
+function verseCard(v,nm){const n=activeN(),k=(v?.memorized||[]).length,snip=t=>{t=String(t||'');return t.length>90?t.slice(0,88).replace(/\s+\S*$/,'')+'…':t};
+ const need=full()&&nm&&!nm.verse;const mine=v&&(v.memorized||[]).includes(myMember());
+ return `<article class="hc"><p class="hh">${svg('book',20)}Memory verse</p>${v?`<p class="vref">${esc(v.verse)}</p><p class="vtxt">${esc(snip(v.verseText))}</p>${full()?`<div class="prog" role="img" aria-label="${k} of ${n} memorized"><i style="width:${n?Math.round(k/n*100):0}%"></i></div><p class="sub" style="margin:0">${k} of ${n} memorized</p>`:mine?'<p class="okk" style="margin:0">You know this one</p>':''}`:'<p class="empty" style="padding:0">No memory verse yet.</p>'}${need?`<button class="btn" data-setverse>Choose the verse for ${esc(fd(nm.date))}</button>`:''}<a class="${full()?'more':'btn p'}" href="#scripture" style="${full()?'':'text-align:center;text-decoration:none;display:grid;place-items:center;margin-top:auto'}">Practise</a></article>`}
+function needsCard(){const rs=remList(7).slice(0,4);
+ return `<article class="hc"><p class="hh">${svg('bell',20)}Needs you this week</p><ul class="l">${rs.map(r=>`<li><span class="av k-${r.kind}">${esc(ini(r.who))}</span><span class="grow">${esc(r.title.length>48?r.title.slice(0,46)+'…':r.title)}</span><span class="sub nw ${r.n<0?'late':''}">${esc(r.n<0?'Overdue':r.n===0?'Today':r.n===1?'Tomorrow':fd(r.date,{weekday:'short'}))}</span></li>`).join('')||'<li class="empty">You\'re all caught up.</li>'}</ul><a class="more" href="#reminders">All reminders</a></article>`}
+function prayCard(){const ps=st.prayers.filter(p=>p.status!=='Answered'&&seeP(p)).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+ return `<article class="hc"><p class="hh">${svg('heart',20)}Praying for</p><ul class="l">${ps.slice(0,3).map(p=>`<li><span class="grow">${esc(p.request)}</span><span class="sub nw">${esc(p.who||'')}</span></li>`).join('')||'<li class="empty">No open requests.</li>'}</ul>${full()?'':'<button class="btn" data-add="prayers">Share a prayer request</button>'}<a class="more" href="#prayer">Prayer log${ps.length>3?` (${ps.length})`:''}</a></article>`}
+function home(){const nm=nextMeeting(),v=curVerse();
+ return `${homeHero()}<div class="hgrid">${gatherCard(nm)}${verseCard(v,nm)}${full()?needsCard():''}${prayCard()}</div>`}
+function openMe(){armed=false;editing={custom:()=>{}};const r=myRole();
+ $('#frm').innerHTML=`<h3>${esc(me.name||'You')}</h3>${me.email?`<p class="sub" style="margin:0">${esc(me.email)}</p>`:''}${cur?`<p style="margin:0">${esc(group().name||'')}${r?` · ${esc(RLABEL[r])}`:''}</p>`:''}
+ <div class="acts">${cur&&manager()?'<button type="button" class="btn" data-settings>Group settings</button>':''}${mode==='live'?'<button type="button" class="btn" data-signout>Sign out</button>':''}<button type="button" class="btn p" id="fcancel" style="margin-left:auto">Close</button></div>`;
+ $('#dlg').showModal()}
 function mygrowth(){
  const m=mem(myMember());
  if(!m)return `<section class="panel"><h2>My growth</h2><p>Your leader hasn't linked you to your member profile yet. Ask them to connect you in Group access.</p></section>`;
@@ -519,26 +490,40 @@ function authView(){
 function render(){
  const ae=document.activeElement,aid=ae&&ae.id,sel=ae&&ae.selectionStart;
  if(mode==='auth'||mode==='verify'||mode==='loading'||mode==='error'){
-  $('#gbox').innerHTML='';$('#nav').innerHTML='';$('#acct').innerHTML=mode==='verify'?'<button data-signout>Sign out</button>':'';
+  document.body.classList.add('bare');
+  for(const id of ['#nav','#tabs','#ptop','#dtop','#sgrp'])$(id).innerHTML='';
+  $('#acct').innerHTML='';
   $('#heroWrap').innerHTML=mode==='loading'?'':hero();
-  $('#view').innerHTML=mode==='loading'?'<p class="sub">Opening Life Group Central…</p>':mode==='error'?`<section class="panel auth"><h2>Can't reach the app</h2><p>${esc(ui.aerr)}</p><button class="btn p" onclick="location.reload()">Try again</button></section>`:authView();
+  $('#view').innerHTML=(mode==='verify'?'<p style="text-align:right;margin:0 0 12px"><button class="btn s" data-signout>Sign out</button></p>':'')+(mode==='loading'?'<p class="sub">Opening Life Group Central…</p>':mode==='error'?`<section class="panel auth"><h2>Can't reach the app</h2><p>${esc(ui.aerr)}</p><button class="btn p" onclick="location.reload()">Try again</button></section>`:authView());
   if(aid){const el=document.getElementById(aid);if(el)el.focus()}
   return;
  }
+ document.body.classList.remove('bare');$('#heroWrap').innerHTML='';
  const g=group(),mg=myGroups(),ov=view==='overview';
- $('#gbox').innerHTML=(mg.length>1||(isLead()&&mg.length)?`<select id="gsel" aria-label="Choose group">${isLead()?`<option value="" ${ov?'selected':''}>All groups</option>`:''}${mg.map(x=>`<option value="${esc(x.id)}" ${x.id===cur&&!ov?'selected':''}>${esc(x.name)}</option>`).join('')}</select>`:mg.length?`<span class="gname">${esc(mg[0].name)}</span>`:'')
-  +(cur&&!ov&&manager()?`<button class="grp" data-settings>${esc([g.day&&g.day+'s',g.time].filter(Boolean).join(' · ')||'Group settings')}</button>`:'');
- $('#acct').innerHTML=mode==='live'?`<span>${esc(me.name)}</span><button data-signout>Sign out</button>`:'';
  if(!ov&&cur&&!allowed().includes(view))view='home';
- const due=cur&&full()?remList(0).length:0,al=allowed();
- const V=[...(isLead()?[['overview','All groups']]:[]),...(cur?[...VIEWS.filter(v=>al.includes(v[0])),...(al.includes('mygrowth')?[['mygrowth','My growth']]:[]),...(al.includes('people')?[['people','Group access']]:[])]:[])];
- $('#nav').innerHTML=V.map(([k,l])=>`<a href="#${k}" ${view===k?'aria-current="page"':''}>${l}${k==='reminders'&&due?` <span class="cnt" aria-label="${due} due">${due}</span>`:''}</a>`).join('');
- $('#heroWrap').innerHTML=view==='home'&&cur?hero():'';
+ const al=allowed(),due=cur&&full()?remList(0).length:0;
+ const secs=cur?SECT.filter(s=>s[4].some(v=>al.includes(v))):[],first=s=>s[4].find(v=>al.includes(v));
+ const cs=ov?null:SECT.find(s=>s[4].includes(view));
+ const cur$=k=>k?'aria-current="page"':'';
+ $('#nav').innerHTML=(isLead()?`<a href="#overview" ${cur$(ov)}>${svg('grid')}All groups</a>`:'')+secs.map(s=>`<a href="#${first(s)}" ${cur$(cs===s)}>${svg(s[3])}${s[1]}</a>`).join('');
+ const tabs=[...secs];$('#tabs').style.setProperty('--n',tabs.length||1);
+ $('#tabs').innerHTML=tabs.map(s=>`<a href="#${first(s)}" ${cur$(cs===s)}>${svg(s[3],24)}${s[2]}</a>`).join('');
+ const gpick=(mg.length>1||(isLead()&&mg.length))?`<select class="gsel" data-gsel aria-label="Choose group">${isLead()?`<option value="" ${ov?'selected':''}>All groups</option>`:''}${mg.map(x=>`<option value="${esc(x.id)}" ${x.id===cur&&!ov?'selected':''}>${esc(x.name)}</option>`).join('')}</select>`:'';
+ const r=myRole(),meta=cur&&!ov?[r&&RLABEL[r],[g.day&&g.day+'s',g.time].filter(Boolean).join(' · ')].filter(Boolean).join(' · '):'';
+ $('#sgrp').innerHTML=mg.length?`<div class="gcard">${gpick||`<b>${esc(mg[0].name)}</b>`}${meta?`<span>${esc(meta)}</span>`:''}${cur&&!ov&&manager()?'<button class="lnk" data-settings>Group settings</button>':''}</div>`:'';
+ $('#acct').innerHTML=mode==='live'?`<span>${esc(me.name)}</span><button data-signout>Sign out</button>`:'<span>Demo mode</span>';
+ const bell=cur&&!ov&&full()?`<a href="#reminders" class="bell" aria-label="Reminders${due?', '+due+' due':''}">${svg('bell')}${due?`<span class="cnt">${due}</span>`:''}</a>`:'';
+ const isHome=view==='home'&&cur;
+ $('#dtop').innerHTML=`<div class="grow">${isHome?`<p>${esc(new Date().toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'}))}</p><h1>${esc(greet())}</h1>`:''}</div>${bell}`;
+ $('#ptop').innerHTML=`<button class="pav" data-me aria-label="Your account">${esc(ini(me.name||'You'))}</button><div class="grow">${gpick||`<div class="gn">${esc(g.name||'')}</div>`}<b>${esc(isHome?greet():ov?'All groups':cs?.[1]||VLABEL[view]||'')}</b></div>${bell}`;
  let note='';
  if(me.as)note=`<div class="note"><span>You're seeing this group as a <b>${RLABEL[me.as]}</b> would.</span><button class="btn s" data-as="">Back to leadership view</button></div>`;
- else if(mode==='preview')note=`<div class="note"><span>Demo mode, shown as church leadership. Add your Firebase settings to <b>firebase-config.js</b> to save real data. Changes here are not kept.</span></div>`;
+ else if(mode==='preview')note=`<div class="note"><span>Demo mode, shown as church leadership. Changes here are not kept.</span></div>`;
  else if(mode==='live'&&isLead()&&[...DATA,'groups'].some(k=>raw[k].some(r=>r.sample)))note=`<div class="note"><span>Sample groups are filled in so you can see how everything works. Clear them when you're ready to add your real groups.</span><button class="btn s" data-clear>Clear sample data</button></div>`;
- $('#view').innerHTML=note+(ov&&isLead()?overview():cur?R[view]():noGroup());
+ const sv=cs?cs[4].filter(v=>al.includes(v)):[];
+ const subt=sv.length>1?`<nav class="subt" aria-label="${esc(cs[1])}">${sv.map(v=>`<a href="#${v}" ${cur$(v===view)}>${esc(VLABEL[v])}</a>`).join('')}</nav>`:'';
+ const body=ov&&isLead()?overview():cur?R[view]():noGroup();
+ $('#view').innerHTML=isHome?body+(note?`<div style="margin-top:22px">${note}</div>`:''):note+subt+body;
  if(aid){const el=document.getElementById(aid);if(el){el.focus();try{if(sel!=null)el.setSelectionRange(sel,sel)}catch(e){}}}
 }
 
@@ -578,10 +563,11 @@ document.addEventListener('click',e=>{
  if('google' in d)return googleIn(b);
  if('verified' in d)return checkVerified(b);
  if('resend' in d)return resend(b);
- if('signout' in d)return fb&&fb.A.signOut(fb.auth);
+ if('signout' in d){if($('#dlg').open)$('#dlg').close();return fb&&fb.A.signOut(fb.auth)}
  if(d.add)return openForm(d.add);
  if(d.edit){const [c,id]=d.edit.split(':');const r=st[c].find(x=>x.id===id);if(r)openForm(c,r);return}
- if('settings' in d)return openForm('groups',raw.groups.find(g=>g.id===cur)||null);
+ if('me' in d)return openMe();
+ if('settings' in d){if($('#dlg').open)$('#dlg').close();openForm('groups',raw.groups.find(g=>g.id===cur)||null);return}
  if('newgroup' in d)return openForm('groups');
  if(d.open){setGroup(d.open);location.hash='home';render();return}
  if(d.role)return openRole(d.role);
@@ -619,7 +605,7 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.classList?.contains('w')){e.preventDefault();e.target.classList.toggle('on')}});
 document.addEventListener('input',e=>{if(e.target.id==='q'){ui.q=e.target.value;const t=$('#mrows');if(t)t.innerHTML=memberRows()}});
-document.addEventListener('change',e=>{if(e.target.id==='gsel'){const v=e.target.value;if(!v){location.hash='overview'}else{setGroup(v);if(view==='overview')location.hash='home';else render()}}if(e.target.id==='rf'){ui.role=e.target.value;render()}if(e.target.id==='gm'){ui.gm=e.target.value;render()}if(e.target.id==='am'){ui.att=e.target.value;render()}if(e.target.id==='rk'){ui.kind=e.target.value;render()}});
+document.addEventListener('change',e=>{if(e.target.matches?.('[data-gsel]')){const v=e.target.value;if(!v){location.hash='overview'}else{setGroup(v);if(view==='overview')location.hash='home';else render()}}if(e.target.id==='rf'){ui.role=e.target.value;render()}if(e.target.id==='gm'){ui.gm=e.target.value;render()}if(e.target.id==='am'){ui.att=e.target.value;render()}if(e.target.id==='rk'){ui.kind=e.target.value;render()}});
 document.addEventListener('submit',async e=>{
  const f=e.target;if(!['authf','invf','oinvf','linvf'].includes(f.id))return;e.preventDefault();
  const btn=f.querySelector('button.p');

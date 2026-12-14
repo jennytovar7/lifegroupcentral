@@ -1,4 +1,4 @@
-// Firebase web app settings for Life Group Central.
+// Firebase web app settings for Life Groups Central.
 // This config is not a secret: it identifies the Firebase project. Data is protected by firestore.rules.
 // Set it to null to run the app in demo mode with sample data.
 export const firebaseConfig = {

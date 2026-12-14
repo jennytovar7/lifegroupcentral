@@ -1,4 +1,4 @@
-// Life Group Central: church life group hub. Firebase Auth + Firestore, hosted as a static site.
+// Life Groups Central: church life group hub. Firebase Auth + Firestore, hosted as a static site.
 import { firebaseConfig } from './firebase-config.js';
 import { SAMPLE } from './sample-data.js';
 
@@ -344,7 +344,7 @@ const fold=l=>{const out=[];while(l.length>73){out.push(l.slice(0,73));l=' '+l.s
 function vevent(id,date,summary,desc,yearly){
  const stamp=new Date().toISOString().replace(/[-:]/g,'').replace(/\.\d+/,'');
  return ['BEGIN:VEVENT','UID:'+id+'@lifegroupcentral','DTSTAMP:'+stamp,'DTSTART;VALUE=DATE:'+date.replace(/-/g,''),'DTEND;VALUE=DATE:'+addDays(date,1).replace(/-/g,''),
-  'SUMMARY:'+icsTxt(summary),'DESCRIPTION:'+icsTxt(desc+'\nFrom Life Group Central.'),'TRANSP:TRANSPARENT',...(yearly?['RRULE:FREQ=YEARLY']:[]),
+  'SUMMARY:'+icsTxt(summary),'DESCRIPTION:'+icsTxt(desc+'\nFrom Life Groups Central.'),'TRANSP:TRANSPARENT',...(yearly?['RRULE:FREQ=YEARLY']:[]),
   'BEGIN:VALARM','ACTION:DISPLAY','DESCRIPTION:'+icsTxt(summary),'TRIGGER:-PT15H','END:VALARM','END:VEVENT'].map(fold).join('\r\n');
 }
 function icsFor(r){
@@ -352,7 +352,7 @@ function icsFor(r){
  return vevent(r.key,r.n<0?today():r.date,r.title,r.sub,false);
 }
 function download(name,events){
- const body=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Life Group Central//EN','CALSCALE:GREGORIAN','METHOD:PUBLISH',...events,'END:VCALENDAR'].join('\r\n')+'\r\n';
+ const body=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Life Groups Central//EN','CALSCALE:GREGORIAN','METHOD:PUBLISH',...events,'END:VCALENDAR'].join('\r\n')+'\r\n';
  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([body],{type:'text/calendar;charset=utf-8'}));a.download=name;document.body.append(a);a.click();
  setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500);
 }
@@ -498,7 +498,7 @@ function render(){
   for(const id of ['#nav','#tabs','#ptop','#dtop','#sgrp'])$(id).innerHTML='';
   $('#acct').innerHTML='';
   $('#heroWrap').innerHTML=mode==='loading'?'':hero();
-  $('#view').innerHTML=(mode==='verify'?'<p style="text-align:right;margin:0 0 12px"><button class="btn s" data-signout>Sign out</button></p>':'')+(mode==='loading'?'<p class="sub">Opening Life Group Central…</p>':mode==='error'?`<section class="panel auth"><h2>Can't reach the app</h2><p>${esc(ui.aerr)}</p><button class="btn p" onclick="location.reload()">Try again</button></section>`:authView());
+  $('#view').innerHTML=(mode==='verify'?'<p style="text-align:right;margin:0 0 12px"><button class="btn s" data-signout>Sign out</button></p>':'')+(mode==='loading'?'<p class="sub">Opening Life Groups Central…</p>':mode==='error'?`<section class="panel auth"><h2>Can't reach the app</h2><p>${esc(ui.aerr)}</p><button class="btn p" onclick="location.reload()">Try again</button></section>`:authView());
   if(aid){const el=document.getElementById(aid);if(el)el.focus()}
   return;
  }

@@ -1,4 +1,4 @@
-# Life Group Central
+# Life Groups Central
 
 A hub for running church life groups: members and roles, tasks, weekly meeting plans, attendance, birthday and follow-up reminders, a discipleship track, personal growth journals, prayer logs, scripture memory, a Bible study library and visitor follow-up. It supports many groups at once, with an overview for church leadership.
 

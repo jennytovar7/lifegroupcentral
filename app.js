@@ -196,12 +196,12 @@ function people(){
    <label for="ir">Role<select id="ir">${roleOpts().map(r=>`<option value="${r}" ${r==='disciple'?'selected':''}>${RLABEL[r]}</option>`).join('')}</select></label>
    <label for="im">Member profile<select id="im"><option value="">Not linked</option>${byName().map(m=>`<option value="${esc(m.id)}">${esc(m.name)}</option>`).join('')}</select></label>
    <button class="btn p">Invite</button></form>
-  <p class="sub" style="margin-bottom:0">Then send them the link to the app: <button class="lnk" data-copy style="color:var(--gt)">${esc(appLink())}</button>. They create an account with that email and join this group as soon as they confirm it.</p>
+  <p class="sub" style="margin-bottom:0"><b>The app doesn't email them.</b> After inviting, press <b>Email invite</b> next to their name, or send them the link yourself: <button class="lnk" data-copy style="color:var(--gt)">${esc(appLink())}</button>. They create an account with that email and join this group as soon as they confirm it.</p>
  </section>
  <section class="panel" style="margin-top:20px"><h3>People with access</h3><ul class="l">
   ${rs.map(r=>`<li><div class="av">${esc(ini(who(r)))}</div><div class="grow"><b>${esc(who(r))}</b>${r.id===me.id?' <span class="sub">(you)</span>':''}<div class="sub"><span class="tag ${r.role==='overseer'?'a':''}">${esc(RLABEL[r.role]||r.role)}</span> ${esc(r.email||'')}${r.memberId&&mn(r.memberId)?' · Profile: '+esc(mn(r.memberId)):' · Not linked to a member profile'}</div></div>${canChange(r)?`<button class="btn s" data-role="${esc(r.id)}">Change</button>`:''}</li>`).join('')||'<li class="empty">No one has joined yet.</li>'}
  </ul>
- ${inv.length?`<h3 style="margin-top:18px">Invited, not joined yet</h3><ul class="l">${inv.map(x=>`<li><div class="av">${esc(ini(x.id))}</div><div class="grow"><b>${esc(x.id)}</b><div class="sub"><span class="tag">${esc(RLABEL[x.role]||x.role)}</span>${x.memberId&&mn(x.memberId)?' · Profile: '+esc(mn(x.memberId)):''}${x.date?' · invited '+esc(fd(x.date)):''}</div></div>${isLead()||x.role!=='overseer'?`<button class="btn s" data-uninv="${esc(x.id)}">Cancel</button>`:''}</li>`).join('')}</ul>`:''}
+ ${inv.length?`<h3 style="margin-top:18px">Invited, not joined yet</h3><ul class="l">${inv.map(x=>`<li><div class="av">${esc(ini(x.id))}</div><div class="grow"><b>${esc(x.id)}</b><div class="sub"><span class="tag">${esc(RLABEL[x.role]||x.role)}</span>${x.memberId&&mn(x.memberId)?' · Profile: '+esc(mn(x.memberId)):''}${x.date?' · invited '+esc(fd(x.date)):''}</div></div><div class="row">${mailInv(x.id,roleWhat(x.role,x.gid||cur))}${isLead()||x.role!=='overseer'?`<button class="btn s" data-uninv="${esc(x.id)}">Cancel</button>`:''}</div></li>`).join('')}</ul>`:''}
  </section></div>
  <aside class="panel"><h3>What each role can do</h3>
   <ul class="sub" style="padding-left:18px;margin:0;display:grid;gap:6px">
@@ -228,27 +228,31 @@ async function invite(gid,email,role,memberId){
  email=String(email||'').trim().toLowerCase();if(!okEmail(email)){toast('Enter a valid email address');return false}
  if(raw.roles.some(r=>r.gid===gid&&(r.email||'').toLowerCase()===email)){toast('That person is already in this group. Use Change to update their role.',4500);return false}
  const ok=await put('invites',gid,email,{role,memberId:memberId||'',email,by:me.name||'',date:today()});
- if(ok)toast(`Invited ${email}. Send them the link to the app.`,4500);return ok;
+ if(ok)toast(`Added ${email}. The app doesn't send emails: press Email invite next to their name to send the link.`,7000);return ok;
 }
 function accessSection(){
  const gs=myGroups(),ovs=raw.roles.filter(r=>r.role==='overseer'),oinv=raw.invites.filter(x=>x.role==='overseer');
- const gname=id=>raw.groups.find(g=>g.id===id)?.name||'a removed group';
+
  const admins=mode==='live'?raw.admins:[{id:me.id||'you',name:'You',email:'demo mode'}];
  return `<div class="grid2" style="margin-top:24px">
  <section class="panel"><h3>Group leaders and overseers</h3>
- <p class="sub" style="margin-top:0">Each group's leader/overseer runs only their own group and invites its mentors, disciples and visitors.</p>
+ <p class="sub" style="margin-top:0">Each group's leader/overseer runs only their own group and invites its mentors, disciples and visitors. The app doesn't send emails: after inviting, press <b>Email invite</b> to send them the link.</p>
  <form id="oinvf" class="inv"><label for="oe">Email<input id="oe" type="email" required autocomplete="off" placeholder="name@example.com"></label>
   <label for="og" style="grid-column:span 2">Group<select id="og">${gs.map(g=>`<option value="${esc(g.id)}">${esc(g.name)}</option>`).join('')}</select></label>
   <button class="btn p" ${gs.length?'':'disabled'}>Invite overseer</button></form>
  <ul class="l" style="margin-top:10px">${ovs.map(r=>`<li><div class="av">${esc(ini(who(r)))}</div><div class="grow"><b>${esc(who(r))}</b><div class="sub">Oversees ${esc(gname(r.gid))} · ${esc(r.email||'')}</div></div><button class="btn s" data-orole="${esc(r.gid)}~${esc(r.id)}">Change</button></li>`).join('')}
- ${oinv.map(x=>`<li><div class="av">${esc(ini(x.id))}</div><div class="grow"><b>${esc(x.id)}</b><div class="sub">Invited to oversee ${esc(gname(x.gid))}, not joined yet</div></div><button class="btn s" data-uninv="${esc(x.gid)}~${esc(x.id)}">Cancel</button></li>`).join('')}
+ ${oinv.map(x=>`<li><div class="av">${esc(ini(x.id))}</div><div class="grow"><b>${esc(x.id)}</b><div class="sub">Invited to oversee ${esc(gname(x.gid))}, not joined yet</div></div><div class="row">${mailInv(x.id,roleWhat('overseer',x.gid))}<button class="btn s" data-uninv="${esc(x.gid)}~${esc(x.id)}">Cancel</button></div></li>`).join('')}
  ${!ovs.length&&!oinv.length?'<li class="empty">No overseers yet.</li>':''}</ul></section>
  <section class="panel"><h3>Church leadership</h3>
  <p class="sub" style="margin-top:0">Leadership sees and manages every group, creates groups and assigns overseers.</p>
  <form id="linvf" class="inv"><label for="le">Email<input id="le" type="email" required autocomplete="off" placeholder="name@example.com"></label><button class="btn p" style="grid-column:3">Invite to leadership</button></form>
  <ul class="l" style="margin-top:10px">${admins.map(a=>`<li><div class="av">${esc(ini(who(a)))}</div><div class="grow"><b>${esc(who(a))}</b>${a.id===me.id?' <span class="sub">(you)</span>':''}<div class="sub">${esc(a.email||'')}</div></div>${a.id!==me.id&&mode==='live'?`<button class="btn s" data-unadmin="${esc(a.id)}">Remove</button>`:''}</li>`).join('')}
- ${raw.linvites.map(x=>`<li><div class="av">${esc(ini(x.id))}</div><div class="grow"><b>${esc(x.id)}</b><div class="sub">Invited, not joined yet</div></div><button class="btn s" data-unlinv="${esc(x.id)}">Cancel</button></li>`).join('')}</ul></section></div>`;
+ ${raw.linvites.map(x=>`<li><div class="av">${esc(ini(x.id))}</div><div class="grow"><b>${esc(x.id)}</b><div class="sub">Invited, not joined yet</div></div><div class="row">${mailInv(x.id,'join your church leadership team')}<button class="btn s" data-unlinv="${esc(x.id)}">Cancel</button></div></li>`).join('')}</ul></section></div>`;
 }
+function mailInv(email,what){const sub='You\'re invited to Life Groups Central',body=`Hi,\n\nYou've been invited to ${what} on Life Groups Central.\n\n1. Open ${appLink()}\n2. Choose "Create an account" and sign up with this email address: ${email}\n3. Open the confirmation email from Life Groups Central (check your spam folder) and click the link.\n\nAfter that you'll be in.\n\n${me.name||''}`.trim();
+ return `<a class="btn s" href="mailto:${encodeURIComponent(email)}?subject=${encodeURIComponent(sub)}&body=${encodeURIComponent(body)}">Email invite</a>`}
+const gname=id=>raw.groups.find(g=>g.id===id)?.name||'a removed group';
+const roleWhat=(role,gid)=>role==='overseer'?`lead and oversee ${gname(gid)}`:`join ${gname(gid)} as ${/^[aeiou]/i.test(RLABEL[role]||role)?'an':'a'} ${(RLABEL[role]||role).toLowerCase()}`;
 function noGroup(){
  if(isLead())return `<section class="panel"><h2>Create your first group</h2><p>Add a life group, then fill in its members, meetings and more. You can create as many groups as your church has.</p><div class="acts"><button class="btn p" data-newgroup>New group</button>${mode==='live'?'<button class="btn" data-loadsample>Add two sample groups to try it out</button>':''}</div></section>${accessSection()}`;
  return `<section class="panel"><h2>Welcome${me.name?', '+esc(me.name):''}</h2><p>You're signed in as <b>${esc(me.email)}</b>, but you haven't joined a group yet.</p><p>Ask your group leader or church leadership to invite this email address. Once they do, you'll join automatically.</p><button class="btn p" data-recheck>Check again</button></section>`;
@@ -619,7 +623,7 @@ document.addEventListener('submit',async e=>{
  try{
   if(f.id==='invf'){if(await invite(cur,$('#ie').value,$('#ir').value,$('#im').value))f.reset()}
   if(f.id==='oinvf'){if(await invite($('#og').value,$('#oe').value,'overseer',''))f.reset()}
-  if(f.id==='linvf'){const em=$('#le').value.trim().toLowerCase();if(!okEmail(em))toast('Enter a valid email address');else if(await put('linvites',null,em,{email:em,by:me.name||'',date:today()})){toast(`Invited ${em} to church leadership. Send them the link to the app.`,4500);f.reset()}}
+  if(f.id==='linvf'){const em=$('#le').value.trim().toLowerCase();if(!okEmail(em))toast('Enter a valid email address');else if(await put('linvites',null,em,{email:em,by:me.name||'',date:today()})){toast(`Added ${em}. The app doesn't send emails: press Email invite next to their name to send the link.`,7000);f.reset()}}
  }finally{btn.disabled=false}
 });
 

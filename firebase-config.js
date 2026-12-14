@@ -1,15 +1,11 @@
-// Paste your Firebase web app config here (Firebase console → Project settings → Your apps → Web app).
-// This config is not a secret: it identifies your project. Your data is protected by firestore.rules.
-// While this is null, the app runs in demo mode with sample data that is not saved.
-export const firebaseConfig = null;
-
-/* It will look like this:
+// Firebase web app settings for Life Group Central.
+// This config is not a secret: it identifies the Firebase project. Data is protected by firestore.rules.
+// Set it to null to run the app in demo mode with sample data.
 export const firebaseConfig = {
-  apiKey: "AIza...",
-  authDomain: "your-project.firebaseapp.com",
-  projectId: "your-project",
-  storageBucket: "your-project.appspot.com",
-  messagingSenderId: "1234567890",
-  appId: "1:1234567890:web:abc123"
+  apiKey: "AIzaSyBCYHmCgy0dbeehcV5NQAWtOe5Y-kx-i08",
+  authDomain: "life-group-central.firebaseapp.com",
+  projectId: "life-group-central",
+  storageBucket: "life-group-central.firebasestorage.app",
+  messagingSenderId: "641124533200",
+  appId: "1:641124533200:web:6a26c555e4e3fe1be06fd5"
 };
-*/

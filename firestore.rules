@@ -116,6 +116,15 @@ service cloud.firestore {
         allow delete: if isFull(g) || (hasRole(g) && resource.data.get('byUser', '') == request.auth.uid);
       }
 
+      // Daily prayer check-in: everyone in the group sees who prayed; each person marks only their own days.
+      match /praydays/{uid} {
+        allow read: if isMember(g);
+        allow create, update: if isMember(g) && request.auth.uid == uid
+          && request.resource.data.days is list && request.resource.data.days.size() <= 400
+          && ((isAdmin() && !hasRole(g)) || request.resource.data.get('memberId', '') == myMemberId(g));
+        allow delete: if isManager(g) || (signedIn() && request.auth.uid == uid);
+      }
+
       // Personal growth journal: leaders see all; a disciple sees entries about themselves.
       match /growth/{id} {
         allow read: if isFull(g) || (hasRole(g) && myMemberId(g) != ''

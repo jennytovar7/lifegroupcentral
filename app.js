@@ -64,7 +64,7 @@ const doy=d=>Math.floor((d-new Date(d.getFullYear(),0,0))/864e5);
 const vodFor=d=>VOD[doy(d)%VOD.length];
 
 const VIEWS=[['home','Home'],['reminders','Reminders'],['members','Members'],['tasks','Tasks'],['weekly','Weekly plan'],['attendance','Attendance'],['growth','Discipleship'],['scripture','Scripture'],['library','Study library'],['prayer','Prayer log'],['visitors','Visitors']];
-const DATA=['members','contacts','tasks','weekly','growth','library','prayers','visitors','dismissed'];
+const DATA=['members','contacts','tasks','weekly','growth','library','prayers','visitors','dismissed','praydays'];
 const CONTACT=['phone','email','birthday','notes'];
 const OTHER=['groups','roles','invites','admins','linvites'];
 const PATH={linvites:'leadershipInvites'};
@@ -165,8 +165,29 @@ function needsCard(){const all=remList(7),rs=all.slice(0,4),late=all.filter(r=>r
  return `<article class="hc"><p class="hh">${svg('bell',20)}Needs you this week${late?`<span class="lpill">${late} overdue</span>`:''}</p><ul class="l needs">${rs.map(r=>`<li><span class="av k-${r.kind}">${esc(r.kind==='verse'?'MV':ini(r.who))}</span><span class="grow"><span class="clamp">${esc(what(r))}</span>${r.kind==='pray'&&r.who?`<span class="sub">For ${esc(r.who)}</span>`:''}</span><span class="sub nw ${r.n<0?'late':''}">${esc(r.n<0?fd(r.date,{month:'short',day:'numeric'}):r.n===0?'Today':r.n===1?'Tomorrow':fd(r.date,{weekday:'short'}))}</span></li>`).join('')||'<li class="empty">You\'re all caught up.</li>'}</ul><a class="more" href="#reminders">All reminders${all.length>4?` (${all.length})`:''}</a></article>`}
 function prayCard(){const ps=st.prayers.filter(p=>p.status!=='Answered'&&seeP(p)).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
  return `<article class="hc"><p class="hh">${svg('heart',20)}Praying for</p><ul class="l">${ps.slice(0,3).map(p=>`<li><span class="grow">${esc(p.request)}</span><span class="sub nw">${esc(p.who||'')}</span></li>`).join('')||'<li class="empty">No open requests.</li>'}</ul>${full()?'':'<button class="btn" data-add="prayers">Share a prayer request</button>'}<a class="more" href="#prayer">Prayer log${ps.length>3?` (${ps.length})`:''}</a></article>`}
+/* ---------- daily prayer check-in ---------- */
+const myPD=()=>st.praydays.find(p=>p.id===me.id);
+const prayedOn=(p,d)=>(p?.days||[]).includes(d);
+function streak(p){const s=new Set(p?.days||[]);let d=today(),n=0;if(!s.has(d))d=addDays(d,-1);while(s.has(d)){n++;d=addDays(d,-1)}return n}
+const pdName=p=>p.id===me.id?'You':(mn(p.memberId)||p.name||'Someone');
+const last7=()=>[...Array(7)].map((_,i)=>addDays(today(),i-6));
+function weekDots(p,lbl){return `<div class="wdots" role="img" aria-label="${esc(lbl)}: prayed ${last7().filter(d=>prayedOn(p,d)).length} of the last 7 days">${last7().map(d=>`<span class="${prayedOn(p,d)?'on':''} ${d===today()?'td':''}"><i></i>${lbl===null?'':esc(fd(d,{weekday:'narrow'}))}</span>`).join('')}</div>`}
+function pdCard(){const p=myPD(),t=today(),done=prayedOn(p,t),n=streak(p);
+ const who=st.praydays.filter(x=>x.id!==me.id&&prayedOn(x,t)).map(pdName);
+ const others=who.length?(who.length<=2?who.join(' and '):`${who.slice(0,2).join(', ')} and ${who.length-2} other${who.length-2===1?'':'s'}`)+` prayed today`:'Be the first in your group to pray today';
+ return `<article class="hc pday"><p class="hh">${svg('heart',20)}Daily prayer</p>
+ <button class="pbtn" data-pday aria-pressed="${done}">${done?'<span class="tick" aria-hidden="true">✓</span>You prayed today':'I prayed today'}</button>
+ ${weekDots(p,'Your week')}
+ <p class="sub" style="margin:0">${n>=2?`<b class="strk">${n} days in a row</b> · `:''}${esc(others)}</p></article>`}
+async function togglePray(){if(!cur)return;const p=myPD(),t=today(),days=new Set(p?.days||[]),on=!days.has(t);if(on)days.add(t);else days.delete(t);
+ const ok=await put('praydays',cur,me.id,{days:[...days].sort().slice(-400),name:me.name||'',memberId:myMember()||'',updated:Date.now()});
+ if(ok&&on){const n=streak({days:[...days]});toast(n>=2?`Amen! ${n} days in a row.`:'Amen! Marked for today.')}}
+function pdTeam(){const t=today(),rows=[...st.praydays].sort((a,b)=>pdName(a).localeCompare(pdName(b)));
+ const n=rows.filter(p=>prayedOn(p,t)).length;
+ return `<section class="panel"><div class="bar" style="margin-bottom:6px"><h3 style="margin-right:auto">Who's praying this week</h3><span class="sub">${n} prayed today</span></div>
+ <ul class="l">${rows.map(p=>`<li><span class="av">${esc(ini(pdName(p)))}</span><span class="grow"><b>${esc(pdName(p))}</b>${streak(p)>=2?`<div class="sub">${streak(p)} days in a row</div>`:''}</span>${weekDots(p,pdName(p))}</li>`).join('')||'<li class="empty">No one has checked in yet. Everyone can mark their daily prayer on Home.</li>'}</ul></section>`}
 function home(){const nm=nextMeeting(),v=curVerse();
- return `${homeHero()}<div class="hgrid">${gatherCard(nm)}${verseCard(v,nm)}${full()?needsCard():''}${prayCard()}</div>`}
+ return `${homeHero()}<div class="hgrid">${pdCard()}${gatherCard(nm)}${verseCard(v,nm)}${full()?needsCard():''}${prayCard()}</div>`}
 function openMe(){armed=false;editing={custom:()=>{}};const r=myRole();
  $('#frm').innerHTML=`<h3>${esc(me.name||'You')}</h3>${me.email?`<p class="sub" style="margin:0">${esc(me.email)}</p>`:''}${cur?`<p style="margin:0">${esc(group().name||'')}${r?` · ${esc(RLABEL[r])}`:''}</p>`:''}
  <div class="acts">${cur&&manager()?'<button type="button" class="btn" data-settings>Group settings</button>':''}${mode==='live'?'<button type="button" class="btn" data-signout>Sign out</button>':''}<button type="button" class="btn p" id="fcancel" style="margin-left:auto">Close</button></div>`;
@@ -466,7 +487,7 @@ function prayer(){
  const seg=[['Praying','Praying'],['Answered','Answered'],['all','All']].map(([k,l])=>`<button data-pf="${k}" aria-pressed="${ui.prayF===k}">${l}</button>`).join('');
  const list=st.prayers.filter(seeP).filter(p=>ui.prayF==='all'||(p.status||'Praying')===ui.prayF).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
  const days=s=>{const d=pd(s);return d?Math.max(0,Math.round((pd(today())-d)/864e5)):0};
- return `<div class="bar"><h2>Prayer log</h2><div class="seg">${seg}</div>${addBtn('prayers','Add request')}</div>
+ return `<div class="ptop2">${pdCard()}${full()?pdTeam():''}</div><div class="bar"><h2>Prayer log</h2><div class="seg">${seg}</div>${addBtn('prayers','Add request')}</div>
  <section>${list.map(p=>`<div class="pr"><div><p style="font-size:18px">${editBtn('prayers',p,p.request)}</p><p class="sub">For ${esc(p.who||'—')}${p.by?' · shared by '+esc(mn(p.by)):''} · ${esc(fd(p.date))}${p.status!=='Answered'?` · praying ${days(p.date)} day${days(p.date)===1?'':'s'}`:''}</p></div>
   <div>${p.privacy==='Leaders and mentors only'?'<span class="tag">Leaders only</span> ':''}${p.status==='Answered'?'<span class="tag a">Answered</span>':canEditRec('prayers',p)?`<button class="btn s" data-ans="${esc(p.id)}">Mark answered</button>`:''}</div>${p.answer?`<div class="ans">${esc(p.answer)}</div>`:''}</div>`).join('')||'<p class="empty">No requests here.</p>'}</section>`;
 }
@@ -587,6 +608,7 @@ document.addEventListener('click',e=>{
  if('copy' in d){navigator.clipboard?.writeText(appLink()).then(()=>toast('Link copied'),()=>toast(appLink(),6000));return}
  if('recheck' in d){recheck(b);return}
  if('loadsample' in d){loadSample(b);return}
+ if('pday' in d){togglePray();return}
  if('as' in d){me.as=d.as||null;if(me.as)location.hash='home';render();return}
  if(d.tog){const t=st.tasks.find(x=>x.id===d.tog);if(t){save('tasks',{...t,done:!t.done});toast(t.done?'Reopened':'Done')}return}
  if(d.mv){const [c,id,dl]=d.mv.split(':');const r=st[c].find(x=>x.id===id);const L=c==='members'?STAGES:VST;if(r){const i=Math.max(0,Math.min(L.length-1,L.indexOf(r.stage||L[0])+ +dl));save(c,{...r,stage:L[i]});if(c==='members'&&+dl>0)save('growth',{member:id,date:today(),kind:'Milestone',text:'Moved to '+L[i]+' on the discipleship track.'})}return}
@@ -663,7 +685,7 @@ function subscribeGroup(gid){
  if(subscribed[gid]===key)return;drop('g:'+gid+':');subscribed[gid]=key;if(!real)return;
  const F=fb.fs,c=n=>F.collection(fb.db,'groups',gid,n),L=(n,q,tag='')=>listen(key+n+tag,n,q||c(n),gid);
  if(['leadership','overseer','mentor'].includes(real)){for(const n of [...DATA,'roles','invites'])L(n);return}
- for(const n of ['members','weekly','library'])L(n);
+ for(const n of ['members','weekly','library','praydays'])L(n);
  L('prayers',F.query(c('prayers'),F.where('privacy','==','Whole group')),':pub');
  L('prayers',F.query(c('prayers'),F.where('byUser','==',me.id)),':mine');
  if(mid)L('growth',F.query(c('growth'),F.where('member','==',mid)));
@@ -721,7 +743,9 @@ async function onUser(u){
 
 function route(){const h=location.hash.slice(1);view=(R[h]&&(h!=='overview'||isLead()))?h:'home';render();window.scrollTo(0,0);$('#nav [aria-current]')?.scrollIntoView({block:'nearest',inline:'center'})}
 addEventListener('hashchange',route);
-function demo(){mode='preview';me={id:'demo',name:'',email:'',lead:true,as:null};for(const k of [...DATA,...OTHER])raw[k]=(SAMPLE[k]||[]).map(x=>({...x}));derive();route()}
+function demoPD(){let seed=7;const rnd=()=>(seed=(seed*9301+49297)%233280)/233280;
+ return SAMPLE.members.filter(m=>m.status!=='Inactive'&&rnd()<.85).map(m=>{const r=.45+rnd()*.5,days=[];for(let i=0;i<21;i++)if(rnd()<r)days.push(addDays(today(),-i));return{id:'demo-'+m.id,gid:m.gid,memberId:m.id,name:m.name,days:days.sort()}})}
+function demo(){mode='preview';me={id:'demo',name:'',email:'',lead:true,as:null};for(const k of [...DATA,...OTHER])raw[k]=(SAMPLE[k]||[]).map(x=>({...x}));raw.praydays=demoPD();derive();route()}
 (async()=>{
  if(!firebaseConfig){demo();return}
  try{

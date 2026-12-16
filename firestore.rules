@@ -111,6 +111,11 @@ service cloud.firestore {
         allow update: if isFull(g) || (hasRole(g)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memorized', 'updated']));
       }
+      // Assignments and food sign-ups, one document per kind and month.
+      match /plan/{id} {
+        allow read: if isMember(g);
+        allow write: if isFull(g);
+      }
       match /library/{id} {
         allow read: if isMember(g);
         allow write: if isFull(g);

@@ -22,7 +22,7 @@ const S={
  members:{one:'member',f:[['name','Full name','text',1],['role','Role in group','sel',ROLES],['serves','Serves as','sel',SERVES],['mentor','Mentor','mem'],['status','Status','sel',['Active','New','Inactive']],['stage','Discipleship stage','sel',STAGES],['phone','Phone','tel'],['email','Email','email'],['birthday','Birthday','date'],['joined','Joined group','date'],['notes','Notes','area']]},
  tasks:{one:'task',f:[['title','Task','text',1],['owner','Assigned to','mem'],['due','Due','date'],['cat','Category','sel',['Ministry','Outreach','Hospitality','Care','Admin']],['done','Done','chk'],['notes','Notes','area']]},
  verses:{one:'memory verse',f:[['week','Week of','date',1],['verse','Verse reference (for example John 3:16)','text',1],['verseText','Verse text','area']]},
- weekly:{one:'meeting',f:[['date','Meeting date','date',1],['lesson','Lesson or passage','text'],['host','Host','mem'],['lead','Discussion lead','mem'],['worship','Worship','mem'],['prayer','Prayer time','mem'],['snacks','Snacks','mem'],['kids','Kids corner','mem'],['guests','Guests and visitors attending','number'],['notes','Notes','area']]},
+ weekly:{one:'meeting',f:[['date','Meeting date','date',1],['lesson','Lesson or passage','text'],['host','Host','mem'],['notes','Notes','area']]},
  growth:{one:'journal entry',f:[['member','Member','mem',1],['date','Date','date'],['kind','Type','sel',['Check-in','Goal','Milestone']],['text','Entry','area',1]]},
  library:{one:'study',f:[['title','Title','text',1],['author','Author or source','text'],['type','Type','sel',['Book of the Bible','Book study','Video series','Topical']],['sessions','Sessions','number'],['status','Status','sel',['Current','Planned','Completed']],['notes','Notes','area']]},
  prayers:{one:'prayer request',f:[['request','Request','area',1],['who','Praying for','text'],['by','Shared by','mem'],['privacy','Who can see it','sel',['Whole group','Leaders and mentors only']],['date','Date','date'],['status','Status','sel',['Praying','Answered']],['answer','How God answered','area']]},
@@ -64,8 +64,8 @@ const VOD=[
 const doy=d=>Math.floor((d-new Date(d.getFullYear(),0,0))/864e5);
 const vodFor=d=>VOD[doy(d)%VOD.length];
 
-const VIEWS=[['home','Home'],['reminders','Reminders'],['members','Members'],['tasks','Tasks'],['weekly','Weekly plan'],['attendance','Attendance'],['growth','Discipleship'],['scripture','Scripture'],['library','Study library'],['prayer','Prayer log'],['visitors','Visitors']];
-const DATA=['members','contacts','tasks','weekly','growth','library','prayers','visitors','dismissed','praydays','verses'];
+const VIEWS=[['home','Home'],['reminders','Reminders'],['members','Members'],['tasks','Other to-dos'],['weekly','Weekly plan'],['attendance','Attendance'],['assign','Assignments'],['food','Food'],['growth','Discipleship'],['scripture','Scripture'],['library','Study library'],['prayer','Prayer log'],['visitors','Visitors']];
+const DATA=['members','contacts','tasks','weekly','growth','library','prayers','visitors','dismissed','praydays','verses','plan'];
 const CONTACT=['phone','email','birthday','notes'];
 const OTHER=['groups','roles','invites','admins','linvites'];
 const PATH={linvites:'leadershipInvites'};
@@ -83,7 +83,7 @@ const RLABEL={leadership:'Church leadership',overseer:'Leader/Overseer',mentor:'
 const RORD=['overseer','mentor','disciple','visitor'];
 function myMember(){const r=myRole();if(me.as&&(r==='disciple'||r==='visitor'))return st.members.find(m=>m.role===(r==='disciple'?'Disciple':'Visitor'))?.id||'';return myRoles[cur]?.memberId||''}
 const myGroups=()=>{const gs=[...raw.groups].sort((a,b)=>String(a.name).localeCompare(String(b.name)));if(me.lead)return gs;return gs.filter(g=>myRoles[g.id])};
-const LIMITED={disciple:['home','weekly','scripture','library','prayer','mygrowth'],visitor:['home','weekly','scripture','prayer']};
+const LIMITED={disciple:['home','weekly','assign','food','scripture','library','prayer','mygrowth'],visitor:['home','weekly','assign','food','scripture','prayer']};
 const allowed=()=>{const r=myRole();return LIMITED[r]||[...VIEWS.map(v=>v[0]),...(manager()?['people']:[])]};
 const canEditRec=(col,r)=>full()||((col==='prayers'||col==='growth')&&r.byUser&&r.byUser===me.id);
 const canAdd=col=>full()||col==='prayers'||(col==='growth'&&myRole()==='disciple'&&!!myMember());
@@ -92,7 +92,7 @@ const seeP=p=>full()||p.privacy!=='Leaders and mentors only'||p.byUser===me.id;
 function mergeC(){const c=new Map(st.contacts.map(x=>[x.id,x]));st.members=st.members.map(m=>{const x=c.get(m.id);if(!x)return m;const o={...m};for(const k of CONTACT)o[k]=x[k]??'';return o})}
 function pick(gid){for(const k of DATA)st[k]=raw[k].filter(x=>x.gid===gid);mergeC()}
 function derive(){const mg=myGroups();if(!mg.some(g=>g.id===cur))cur=(mg.find(g=>g.id===lsCur)||mg[0])?.id||null;pick(cur);for(const k of OTHER)st[k]=raw[k]}
-function setGroup(id){cur=id;lsCur=id;try{localStorage.setItem('lgc-group',id)}catch(e){}ui.att='';ui.verse='';ui.gm='';derive()}
+function setGroup(id){cur=id;lsCur=id;try{localStorage.setItem('lgc-group',id)}catch(e){}ui.att='';ui.verse='';ui.gm='';ui.pwk=null;derive()}
 function withGroup(gid,fn){const c=cur;cur=gid;pick(gid);try{return fn()}finally{cur=c;pick(c)}}
 const ui={q:'',role:'',taskF:'open',prayF:'Praying',gm:'',pm:'read',verse:'',att:'',win:14,kind:'',auth:'in',aerr:''};
 
@@ -147,21 +147,52 @@ const activeN=()=>st.members.filter(m=>m.status!=='Inactive').length;
 const vWhen=v=>(v.date===mon(today())?'This week · ':v.date>today()?'Coming up · ':'')+'Week of '+fd(v.date,{month:'short',day:'numeric'});
 function setVerse(next){const wk=next?addDays(mon(today()),7):mon(today()),ex=st.verses.find(v=>v.id===wk);openForm('verses',ex||null,{week:wk});setTimeout(()=>$('#f_verse')?.focus(),60)}
 const vEdit=v=>v._c==='verses'?editBtn('verses',v,v.verse):`<span class="ro">${esc(v.verse)}</span>`;
+/* ---------- assignments and food, planned by week or for the whole month ---------- */
+const PLAN={assign:{t:'Assignments',one:'assignment',roles:[['host','Host'],['welcome','Welcome prayer'],['ice','Ice breaker'],['worship','Worship'],['study','Bible study'],['prayreq','Prayer requests'],['offering','Offering']]},
+ food:{t:'Food',one:'food',roles:[['dish1','Dish 1'],['dish2','Dish 2'],['snacks','Snacks'],['paper','Paper goods'],['drinks','Drinks'],['dessert','Dessert']]}};
+const LEGACY={host:'host',worship:'worship',study:'lead',prayreq:'prayer',snacks:'snacks'};
+const ym=d=>String(d).slice(0,7);
+const DAYS=['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+function meetDates(month){const g=group(),wd=DAYS.indexOf(g.day),out=new Set(st.weekly.filter(w=>ym(w.date)===month).map(w=>w.date));
+ const d=pd(month+'-01');while(ym(ymd(d))===month){if(wd<0?d.getDay()===1:d.getDay()===wd)out.add(ymd(d));d.setDate(d.getDate()+1)}return [...out].sort()}
+const planDoc=(kind,month)=>st.plan.find(p=>p.id===kind+'-'+month);
+function who4(kind,date,role){const p=planDoc(kind,ym(date)),w=p?.weeks?.[date]?.[role];if(w)return{m:w,src:'week'};if(p?.all?.[role])return{m:p.all[role],src:'month'};
+ if(kind==='assign'||role==='snacks'){const mt=st.weekly.find(x=>x.date===date),k=LEGACY[role];if(mt&&k&&mt[k])return{m:mt[k],src:'meet'}}return null}
+function setPlan(kind,month,date,role,val){const p=planDoc(kind,month)||{id:kind+'-'+month,kind,month,all:{},weeks:{}};const r={...p,all:{...(p.all||{})},weeks:JSON.parse(JSON.stringify(p.weeks||{}))};
+ if(date==='all'){if(val)r.all[role]=val;else delete r.all[role]}else{r.weeks[date]={...(r.weeks[date]||{})};if(val)r.weeks[date][role]=val;else delete r.weeks[date][role];if(!Object.keys(r.weeks[date]).length)delete r.weeks[date]}
+ save('plan',r);if(role==='host'&&date!=='all'){const mt=st.weekly.find(x=>x.date===date);if(mt&&mt.host!==val)save('weekly',{...mt,host:val||''})}}
+const pOpts=(v,ph)=>`<option value="">${esc(ph||'—')}</option>${byName().filter(m=>m.status!=='Inactive'||m.id===v).map(m=>`<option value="${esc(m.id)}" ${m.id===v?'selected':''}>${esc(m.name)}</option>`).join('')}`;
+function planView(kind){const P=PLAN[kind],mode=ui.pmode||'week',base=new Date();base.setDate(1);base.setMonth(base.getMonth()+(ui.pmon||0));const month=ymd(base).slice(0,7),ds=meetDates(month),mm=myMember();
+ const seg=[['week','Week'],['month','Month']].map(([k,l])=>`<button data-pmode="${k}" aria-pressed="${mode===k}">${l}</button>`).join('');
+ const nav=`<div class="pnav"><button class="btn s" data-pmon="-1" aria-label="Previous month">‹</button><b>${esc(base.toLocaleDateString(undefined,{month:'long',year:'numeric'}))}</b><button class="btn s" data-pmon="1" aria-label="Next month">›</button></div>`;
+ const nameOf=(x)=>x?`<span class="${x.m===mm?'me':''}">${esc(x.m===mm?'You':mn(x.m)||'—')}</span>`:'<span class="open">Open</span>';
+ const cell=(date,role,ph)=>{const x=date==='all'?(planDoc(kind,month)?.all?.[role]?{m:planDoc(kind,month).all[role]}:null):who4(kind,date,role);
+  if(!full())return nameOf(x);const own=date==='all'?x?.m:(x&&x.src!=='month'?x.m:'');
+  return `<select data-plan="${kind}|${month}|${date}|${role}" aria-label="${esc(P.roles.find(r=>r[0]===role)[1])}${date==='all'?', whole month':', '+fd(date)}">${pOpts(own,ph)}</select>`};
+ const head=`<div class="bar"><h2>${P.t}</h2><div class="seg">${seg}</div></div><div class="bar" style="margin-top:-6px">${nav}<span class="sub">${full()?'Set someone for the whole month, or change one week.':''}</span></div>`;
+ if(!ds.length)return head+'<p class="empty">No meeting days this month. Set the group\'s meeting day in Group settings or plan a meeting.</p>';
+ if(mode==='month'){
+  return head+`<section class="panel" style="overflow-x:auto"><table class="ptab stack"><thead><tr><th>${P.t}</th>${full()?'<th>Whole month</th>':''}${ds.map(d=>`<th>${esc(fd(d,{weekday:'short',month:'short',day:'numeric'}))}</th>`).join('')}</tr></thead><tbody>
+  ${P.roles.map(([k,l])=>{const all=planDoc(kind,month)?.all?.[k];return `<tr><th scope="row">${l}</th>${full()?`<td data-l="Whole month">${cell('all',k,'—')}</td>`:''}${ds.map(d=>`<td data-l="${esc(fd(d,{weekday:'short',month:'short',day:'numeric'}))}">${cell(d,k,all?'Month: '+(mn(all)||'—').split(' ')[0]:'—')}</td>`).join('')}</tr>`}).join('')}</tbody></table></section>`}
+ const idx=Math.max(0,Math.min(ds.length-1,ui.pwk!=null?ui.pwk:(()=>{const i=ds.findIndex(d=>d>=today());return i<0?ds.length-1:i})())),d=ds[idx];
+ const all=planDoc(kind,month)?.all||{};
+ return head+`<section class="panel pweek"><div class="pnav" style="margin-bottom:10px"><button class="btn s" data-pwk="${idx-1}" ${idx?'':'disabled'} aria-label="Previous week">‹</button><h3 style="margin:0">${esc(fd(d,{weekday:'long',month:'long',day:'numeric'}))}</h3><button class="btn s" data-pwk="${idx+1}" ${idx<ds.length-1?'':'disabled'} aria-label="Next week">›</button></div>
+ <ul class="l">${P.roles.map(([k,l])=>{const x=who4(kind,d,k);return `<li><span class="grow"><b>${l}</b>${x?.src==='month'?'<div class="sub">Whole month</div>':''}</span>${cell(d,k,all[k]?'Month: '+(mn(all[k])||'—').split(' ')[0]:'—')}</li>`}).join('')}</ul></section>
+ ${kind==='assign'&&full()?`<p class="sub" style="margin-top:18px"><a href="#tasks" style="color:var(--gt);font-weight:600">Other to-dos (${st.tasks.filter(t=>!t.done).length} open)</a></p>`:''}`}
+const assign=()=>planView('assign'),food=()=>planView('food');
 const dutyRows=w=>[['Host','host'],['Discussion lead','lead'],['Worship','worship'],['Prayer time','prayer'],['Snacks','snacks'],['Kids corner','kids']].map(([l,k])=>`<div><span>${l}</span>${esc(mn(w[k])||'Open')}</div>`).join('');
 const dueTxt=t=>{if(!t.due)return'';const late=!t.done&&t.due<today();return `<span class="nw ${late?'late':'sub'}">${late?'Overdue · ':'Due '}${esc(fd(t.due))}</span>`};
 const editBtn=(col,r,label)=>canEditRec(col,r)?`<button class="lnk" data-edit="${col}:${esc(r.id)}">${esc(label)}</button>`:`<span class="ro">${esc(label)}</span>`;
 
 const ICON={home:'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',cal:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',users:'<circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M16 4a4 4 0 0 1 0 8M22 21c0-3-2-5-5-6"/>',sprout:'<path d="M12 21v-9M12 12C12 7 8 4 3 4c0 5 4 8 9 8zM12 14c0-4 3-7 8-7 0 4-3 7-8 7z"/>',heart:'<path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/>',bell:'<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/>',book:'<path d="M12 6C10 4.5 6 4 3 5v14c3-1 7-.5 9 1 2-1.5 6-2 9-1V5c-3-1-7-.5-9 1zM12 6v14"/>',grid:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>'};
 const svg=(k,s=22)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]}</svg>`;
-const SECT=[['home','Home','Home','home',['home']],['meet','Gatherings','Meet','cal',['weekly','attendance','tasks']],['people','People','People','users',['members','visitors','people']],['grow','Grow','Grow','sprout',['mygrowth','growth','scripture','library']],['prayer','Prayer','Prayer','heart',['prayer']]];
+const SECT=[['home','Home','Home','home',['home']],['meet','Gatherings','Meet','cal',['weekly','attendance','assign','food','tasks']],['people','People','People','users',['members','visitors','people']],['grow','Grow','Grow','sprout',['mygrowth','growth','scripture','library']],['prayer','Prayer','Prayer','heart',['prayer']]];
 const VLABEL={...Object.fromEntries(VIEWS),mygrowth:'My growth',people:'Group access',overview:'All groups'};
 const greet=()=>{const h=new Date().getHours(),f=(me.name||'').split(/\s+/)[0];return (h<12?'Good morning':h<18?'Good afternoon':'Good evening')+(f?', '+f:'')};
-const DUTY=[['host','hosting'],['lead','leading the discussion'],['worship','leading worship'],['prayer','leading prayer time'],['snacks','bringing snacks'],['kids','on kids corner']];
-const DUTY3={host:'hosts',lead:'leads discussion',worship:'leads worship',prayer:'leads prayer',snacks:'brings snacks',kids:'runs kids corner'};
-function duties(w){const m=myMember(),ds=DUTY.filter(([k])=>w[k]&&mem(w[k]));if(!ds.length)return '';
- const fst=n=>String(mn(n)||'').split(' ')[0];
- const mine=ds.filter(([k])=>w[k]===m),rest=ds.filter(([k])=>w[k]!==m);
- return `<ul class="duties">${mine.map(([k,t])=>`<li class="me">You're ${t}</li>`).join('')}${rest.map(([k])=>`<li><b>${esc(fst(w[k]))}</b> ${DUTY3[k]}</li>`).join('')}</ul>`}
+function duties(w){const m=myMember(),fst=n=>String(mn(n)||'').split(' ')[0];
+ const xs=[...PLAN.assign.roles.map(r=>['assign',...r]),...PLAN.food.roles.map(r=>['food',...r])].map(([kd,k,l])=>[l,who4(kd,w.date,k)?.m]).filter(x=>x[1]&&mem(x[1]));if(!xs.length)return '';
+ const mine=xs.filter(x=>x[1]===m),rest=xs.filter(x=>x[1]!==m&&!PLAN.food.roles.some(r=>r[1]===x[0]));
+ return `<ul class="duties">${mine.map(([l])=>`<li class="me">You: ${esc(l)}</li>`).join('')}${rest.map(([l,id])=>`<li><b>${esc(fst(id))}</b> ${esc(l.toLowerCase())}</li>`).join('')}</ul>`}
 function homeHero(){const [ref,txt]=vodFor(new Date());return `<section class="hero home-hero"><div><div class="lbl">Verse of the day</div><blockquote>${esc(txt)}</blockquote><cite>${esc(ref)}</cite></div>${book}</section>`}
 function gatherCard(nm){const g=group();
  return `<article class="hc"><p class="hh">${svg('cal',20)}Next gathering</p>${nm?`<div class="when"><div class="dbox"><small>${esc(fd(nm.date,{weekday:'short'}).toUpperCase())}</small><b>${esc(pd(nm.date).getDate())}</b></div><div><p class="big">${esc(nm.lesson||'Lesson to be chosen')}</p><p class="sub">${esc([fd(nm.date,{month:'long',day:'numeric'}),g.time].filter(Boolean).join(' · '))}</p></div></div>${duties(nm)}`:`<p class="empty" style="padding:0">No gathering planned yet.</p>${full()?'<button class="btn" data-add="weekly">Plan a gathering</button>':''}`}<a class="more" href="#weekly">See the plan</a></article>`}
@@ -317,15 +348,15 @@ function tasks(){
 function weekly(){
  const all=[...st.weekly].sort((a,b)=>String(a.date).localeCompare(String(b.date)));
  const up=all.filter(w=>w.date>=today()),past=all.filter(w=>w.date<today()).reverse();
- const row=(w,i)=>`<div class="meet ${i===0&&w.date>=today()?'next':''}"><div class="d">${esc(fd(w.date,{month:'short',day:'numeric'}))}<small>${esc(fd(w.date,{weekday:'long'}))}</small></div><div><h3>${editBtn('weekly',w,w.lesson||'Lesson to be chosen')}</h3>${w.verse?`<p style="margin:4px 0 0;font-size:15px"><span class="tag">Memory verse</span> <b>${esc(w.verse)}</b>${full()?` <span class="sub">· ${(w.memorized||[]).length} of ${activeN()} recited</span>`:''}</p>`:(()=>{const v=w.date>=today()&&vWeeks().find(x=>x.date===mon(w.date));return v?`<p style="margin:4px 0 0;font-size:15px"><span class="tag">Memory verse</span> <b>${esc(v.verse)}</b></p>`:''})()}<div class="duty">${dutyRows(w)}</div>${w.date<=today()&&full()?`<p style="margin:10px 0 0;font-size:15px"><a href="#attendance" data-goatt="${esc(w.id)}" style="color:var(--gt);font-weight:600">${Array.isArray(w.present)?`Attendance: ${w.present.length} members${+w.guests?' + '+(+w.guests)+' guest'+(+w.guests===1?'':'s'):''}`:'Take attendance'}</a></p>`:''}${w.notes?`<p class="sub" style="margin:8px 0 0">${esc(w.notes)}</p>`:''}</div></div>`;
+ const row=(w,i)=>{const h=w.host||who4('assign',w.date,'host')?.m;return `<div class="meet ${i===0&&w.date>=today()?'next':''}"><div class="d">${esc(fd(w.date,{month:'short',day:'numeric'}))}<small>${esc(fd(w.date,{weekday:'long'}))}</small></div><div><h3>${editBtn('weekly',w,w.lesson||'Lesson to be chosen')}</h3><div class="duty"><div><span>Host</span>${esc(mn(h)||'Open')}</div></div>${w.notes?`<p class="sub" style="margin:8px 0 0">${esc(w.notes)}</p>`:''}</div></div>`};
  const g=group();
  return `<div class="bar"><h2>Weekly plan</h2><span class="sub">${esc([g.day&&g.day+'s',g.time,g.place].filter(Boolean).join(' · '))}</span>${addBtn('weekly','Plan a meeting')}</div>
- <section>${up.map(row).join('')||'<p class="empty">No upcoming meetings. Plan the next one to assign hosts, worship, snacks and more.</p>'}</section>
+ <section>${up.map(row).join('')||'<p class="empty">No upcoming meetings. Plan the next one.</p>'}</section>
  ${past.length?`<details style="margin-top:20px"><summary class="btn" style="display:inline-flex;align-items:center">Past meetings (${past.length})</summary>${past.map(row).join('')}</details>`:''}`;
 }
 
 const taken=()=>st.weekly.filter(w=>Array.isArray(w.present)&&w.date<=today()).sort((a,b)=>String(a.date).localeCompare(String(b.date)));
-const tot=w=>(w.present||[]).length+(+w.guests||0);
+const tot=w=>(w.present||[]).length+(w.vpresent||[]).length+(+w.guests||0);
 const avgAtt=()=>{const T=taken().slice(-4);return T.length?Math.round(T.reduce((s,w)=>s+tot(w),0)/T.length*10)/10:'–'};
 function memberAtt(m){const T=taken().filter(w=>!m.joined||w.date>=m.joined);const n=T.filter(w=>w.present.includes(m.id)).length;let miss=0;for(let i=T.length-1;i>=0&&!T[i].present.includes(m.id);i--)miss++;return{n,of:T.length,miss}}
 function attendance(){
@@ -338,17 +369,18 @@ function attendance(){
  const care=act.filter(([,a])=>a.miss>=2);
  const g=+pick?.guests||0;
  return `<div class="bar"><h2>Attendance</h2>${all.length?`<select id="am" aria-label="Choose meeting">${all.map(w=>`<option value="${esc(w.id)}" ${w.id===pick?.id?'selected':''}>${esc(fd(w.date,{month:'short',day:'numeric',year:'numeric'}))} · ${esc(w.lesson||'Meeting')}</option>`).join('')}</select>`:''}<button class="btn p" data-add="weekly">Add meeting</button></div>
- <div class="stats"><div><b>${avgAtt()}</b>average, last 4 meetings</div><div><b>${T.length?tot(T[T.length-1]):'–'}</b>at the last meeting</div><div><b>${last.reduce((s,w)=>s+(+w.guests||0),0)}</b>guests, last ${last.length} meetings</div><div><b>${care.length}</b>need a check-in</div></div>
+ <div class="stats"><div><b>${avgAtt()}</b>average, last 4 meetings</div><div><b>${T.length?tot(T[T.length-1]):'–'}</b>at the last meeting</div><div><b>${last.reduce((s,w)=>s+(+w.guests||0)+(w.vpresent||[]).length,0)}</b>visitors and guests, last ${last.length} meetings</div><div><b>${care.length}</b>need a check-in</div></div>
  <div class="grid2 wide">
  <section class="panel">${pick?`<div class="hd"><h3>${esc(fd(pick.date,{weekday:'long',month:'long',day:'numeric'}))}</h3></div><p style="margin:0;font-weight:600">${esc(pick.lesson||'')}</p>
-  <p class="sub" style="margin:4px 0 0">${Array.isArray(pick.present)?`${pres.length} of ${roster.length} members present${g?` · ${g} guest${g===1?'':'s'}`:''}`:'Attendance not taken yet. Tap each person who came.'}</p>
+  <p class="sub" style="margin:4px 0 0">${Array.isArray(pick.present)?`${pres.length} of ${roster.length} members present${(pick.vpresent||[]).length?` · ${(pick.vpresent||[]).length} visitor${(pick.vpresent||[]).length===1?'':'s'}`:''}${g?` · ${g} guest${g===1?'':'s'}`:''}`:'Attendance not taken yet. Tap each person who came.'}</p>
   <div class="mems">${roster.map(m=>`<button data-att="${esc(pick.id)}:${esc(m.id)}" aria-pressed="${pres.includes(m.id)}">${esc(m.name)}</button>`).join('')||'<span class="empty">Add members first.</span>'}</div>
-  <div class="bar" style="margin:16px 0 0"><span style="font-weight:600">Guests and visitors</span><div class="seg"><button data-gst="${esc(pick.id)}:-1" aria-label="One fewer guest">−</button><button disabled aria-live="polite" style="min-width:3em">${g}</button><button data-gst="${esc(pick.id)}:1" aria-label="One more guest">+</button></div><button class="btn s" data-allp="${esc(pick.id)}">Everyone was here</button></div>${pick.verse?`<h3 style="margin-top:20px;font-size:19px">Recited ${esc(pick.verse)}</h3><p class="sub" style="margin:2px 0 0">Tap each person who recited this week's memory verse.</p><div class="mems">${roster.map(m=>`<button data-memo="${esc(pick.id)}:${esc(m.id)}" aria-pressed="${(pick.memorized||[]).includes(m.id)}">${esc(m.name)}</button>`).join('')}</div>`:''}`:'<p class="empty">Plan a meeting first, then take attendance here.</p>'}
+  <h3 style="margin-top:20px;font-size:19px">Visitors</h3><div class="mems">${st.visitors.filter(v=>v.stage!=='Joined'||(pick.vpresent||[]).includes(v.id)).sort((a,b)=>String(a.name).localeCompare(String(b.name))).map(v=>`<button data-vatt="${esc(pick.id)}:${esc(v.id)}" aria-pressed="${(pick.vpresent||[]).includes(v.id)}">${esc(v.name)}</button>`).join('')}<button class="btn s addv" data-addv="${esc(pick.id)}">+ Add a visitor</button></div>
+  <div class="bar" style="margin:16px 0 0"><span style="font-weight:600">Other guests</span><div class="seg"><button data-gst="${esc(pick.id)}:-1" aria-label="One fewer guest">−</button><button disabled aria-live="polite" style="min-width:3em">${g}</button><button data-gst="${esc(pick.id)}:1" aria-label="One more guest">+</button></div><button class="btn s" data-allp="${esc(pick.id)}">Everyone was here</button></div>${(()=>{const v=vWeeks().find(x=>x.date===mon(pick.date));return v?`<h3 style="margin-top:20px;font-size:19px">Recited ${esc(v.verse)}</h3><p class="sub" style="margin:2px 0 0">Tap each person who recited this week's memory verse.</p><div class="mems">${roster.map(m=>`<button data-memo="${v._c}:${esc(v.id)}:${esc(m.id)}" aria-pressed="${(v.memorized||[]).includes(m.id)}">${esc(m.name)}</button>`).join('')}</div>`:''})()}`:'<p class="empty">Plan a meeting first, then take attendance here.</p>'}
  </section>
  <section class="panel"><h3>Needs a check-in</h3><p class="sub" style="margin-top:-4px">Members who missed the last two or more meetings.</p><ul class="l">${care.map(([m,a])=>`<li><div class="av">${esc(ini(m.name))}</div><div class="grow">${editBtn('members',m,m.name)}<div class="sub">Missed last ${a.miss} meetings${m.phone?' · '+esc(m.phone):''}</div></div><button class="btn s" data-care="${esc(m.id)}">Add task</button></li>`).join('')||'<li class="empty">Everyone has been around lately.</li>'}</ul></section></div>
  <div class="grid2" style="margin-top:20px">
- <section class="panel"><h3>Last ${last.length||''} meetings</h3><p class="sub" style="margin-top:-4px"><span style="color:var(--gt)">■</span> members <span style="color:var(--acc)">■</span> guests</p>
-  <div class="rows">${last.map(w=>`<span class="sub nw">${esc(fd(w.date))}</span><div class="trk"><i style="width:${w.present.length/max*100}%"></i><i class="gu" style="width:${(+w.guests||0)/max*100}%"></i></div><b class="nw">${tot(w)}</b>`).join('')||'<span class="empty">No attendance taken yet.</span>'}</div></section>
+ <section class="panel"><h3>Last ${last.length||''} meetings</h3><p class="sub" style="margin-top:-4px"><span style="color:var(--gt)">■</span> members <span style="color:var(--gold)">■</span> visitors and guests</p>
+  <div class="rows">${last.map(w=>`<span class="sub nw">${esc(fd(w.date))}</span><div class="trk"><i style="width:${w.present.length/max*100}%"></i><i class="gu" style="width:${((+w.guests||0)+(w.vpresent||[]).length)/max*100}%"></i></div><b class="nw">${tot(w)}</b>`).join('')||'<span class="empty">No attendance taken yet.</span>'}</div></section>
  <section class="panel"><h3>By member</h3><div class="rows">${act.map(([m,a])=>`<span class="nw" style="font-size:15px">${esc(m.name)}</span><div class="trk"><i style="width:${a.of?a.n/a.of*100:0}%"></i></div><span class="sub nw">${a.of?`${a.n} of ${a.of}`:'–'}</span>`).join('')}</div></section></div>`;
 }
 
@@ -509,7 +541,7 @@ function visitors(){
  return `<div class="bar"><h2>Visitor connections</h2>${addBtn('visitors','Add visitor')}</div><div class="board">${cols}</div>`;
 }
 
-const R={overview,home,mygrowth,people,reminders,members,tasks,weekly,attendance,growth,scripture,library,prayer,visitors};
+const R={overview,home,mygrowth,people,reminders,members,tasks,weekly,attendance,assign,food,growth,scripture,library,prayer,visitors};
 const book=`<svg viewBox="0 0 320 210" aria-hidden="true"><g stroke="#f2d9a0" stroke-width="2" stroke-linecap="round">${[...Array(9)].map((_,i)=>{const a=(-160+i*17.5)*Math.PI/180;return `<line class="ray" x1="${160+Math.cos(a)*52}" y1="${78+Math.sin(a)*52}" x2="${160+Math.cos(a)*78}" y2="${78+Math.sin(a)*78}" style="animation-delay:${i*.3}s" opacity=".6"/>`}).join('')}</g>
 <ellipse cx="160" cy="196" rx="140" ry="9" fill="#0f2440" opacity=".55"/>
 <path d="M160 90C124 74 66 72 20 86V190C66 178 124 180 160 196Z" fill="#f8fafd"/><path d="M160 90C196 74 254 72 300 86V190C254 178 196 180 160 196Z" fill="#dde6f2"/>
@@ -561,7 +593,7 @@ function render(){
  else if(!(isHome||ov));
  else if(mode==='preview')note=`<div class="note"><span>Demo mode, shown as church leadership. Changes here are not kept.</span></div>`;
  else if(mode==='live'&&isLead()&&[...DATA,'groups'].some(k=>raw[k].some(r=>r.sample)))note=`<div class="note"><span>Sample groups are filled in so you can see how everything works. Clear them when you're ready to add your real groups.</span><button class="btn s" data-clear>Clear sample data</button></div>`;
- const sv=cs?cs[4].filter(v=>al.includes(v)):[];
+ const sv=cs?cs[4].filter(v=>al.includes(v)&&(v!=='tasks'||view==='tasks')):[];
  const subt=sv.length>1?`<nav class="subt" aria-label="${esc(cs[1])}">${sv.map(v=>`<a href="#${v}" ${cur$(v===view)}>${esc(VLABEL[v])}</a>`).join('')}</nav>`:'';
  const body=ov&&isLead()?overview():cur?R[view]():noGroup();
  $('#view').innerHTML=isHome?body+(note?`<div style="margin-top:22px">${note}</div>`:''):note+subt+body;
@@ -591,9 +623,10 @@ $('#frm').addEventListener('submit',e=>{e.preventDefault();if(!editing)return;if
  if(!rec&&(col==='prayers'||col==='growth'))out.byUser=me.id;
  let newG=null;if(col==='groups'&&!rec){out.id=uid();newG=out.id}
  if(col==='prayers'&&out.answer&&out.status==='Praying'&&!rec?.answer)out.status='Answered';
- save(col,out);if(newG){setGroup(newG);location.hash='home';render()}$('#dlg').close();toast('Saved');});
+ const addv=col==='visitors'&&!rec&&ui.addvTo;ui.addvTo='';
+ Promise.resolve(save(col,out)).then(r=>{if(addv&&r){const w=st.weekly.find(x=>x.id===addv);if(w)save('weekly',{...w,present:w.present||[],vpresent:[...new Set([...(w.vpresent||[]),r.id])]})}});if(newG){setGroup(newG);location.hash='home';render()}$('#dlg').close();toast('Saved');});
 $('#frm').addEventListener('click',e=>{
- if(e.target.id==='fcancel')$('#dlg').close();
+ if(e.target.id==='fcancel'){ui.addvTo='';$('#dlg').close()}
  if(e.target.id==='fdel'){if(!armed){armed=true;e.target.textContent='Tap again to delete';return}const {col,rec}=editing;del(col,rec.id);$('#dlg').close();toast('Deleted')}});
 
 /* ---------- events ---------- */
@@ -634,6 +667,11 @@ document.addEventListener('click',e=>{
  if('allb' in d)return icsBdays();
  if('allr' in d)return icsAll();
  if(d.att){const [wid,mid]=d.att.split(':');const w=st.weekly.find(x=>x.id===wid);if(w){const s=new Set(w.present||[]);s.has(mid)?s.delete(mid):s.add(mid);save('weekly',{...w,present:[...s]})}return}
+ if(d.vatt){const [wid,vid]=d.vatt.split(':');const w=st.weekly.find(x=>x.id===wid);if(w){const s=new Set(w.vpresent||[]);s.has(vid)?s.delete(vid):s.add(vid);save('weekly',{...w,present:w.present||[],vpresent:[...s]})}return}
+ if(d.addv){const w=st.weekly.find(x=>x.id===d.addv);ui.addvTo=d.addv;openForm('visitors',null,{first:w?.date||today(),stage:'First visit'});return}
+ if(d.pmode){ui.pmode=d.pmode;return render()}
+ if(d.pmon){ui.pmon=(ui.pmon||0)+ +d.pmon;ui.pwk=null;return render()}
+ if(d.pwk!=null&&d.pwk!==''){ui.pwk=+d.pwk;return render()}
  if(d.gst){const [wid,dl]=d.gst.split(':');const w=st.weekly.find(x=>x.id===wid);if(w)save('weekly',{...w,present:w.present||[],guests:Math.max(0,(+w.guests||0)+ +dl)});return}
  if(d.allp){const w=st.weekly.find(x=>x.id===d.allp);if(w){save('weekly',{...w,present:st.members.filter(m=>m.status!=='Inactive').map(m=>m.id)});toast('Everyone marked present')}return}
  if(d.care){const m=mem(d.care);if(m){const l=st.members.find(x=>x.serves==='Care')||st.members.find(x=>x.role==='Leader/Overseer');openForm('tasks',null,{title:'Check in with '+m.name,cat:'Care',owner:l?.id||'',due:today()})}return}
@@ -647,7 +685,7 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.classList?.contains('w')){e.preventDefault();e.target.classList.toggle('on')}});
 document.addEventListener('input',e=>{if(e.target.id==='q'){ui.q=e.target.value;const t=$('#mrows');if(t)t.innerHTML=memberRows()}});
-document.addEventListener('change',e=>{if(e.target.matches?.('[data-gsel]')){const v=e.target.value;if(!v){location.hash='overview'}else{setGroup(v);if(view==='overview')location.hash='home';else render()}}if(e.target.id==='rf'){ui.role=e.target.value;render()}if(e.target.id==='gm'){ui.gm=e.target.value;render()}if(e.target.id==='am'){ui.att=e.target.value;render()}if(e.target.id==='rk'){ui.kind=e.target.value;render()}});
+document.addEventListener('change',e=>{if(e.target.matches?.('[data-gsel]')){const v=e.target.value;if(!v){location.hash='overview'}else{setGroup(v);if(view==='overview')location.hash='home';else render()}}if(e.target.id==='rf'){ui.role=e.target.value;render()}if(e.target.id==='gm'){ui.gm=e.target.value;render()}if(e.target.id==='am'){ui.att=e.target.value;render()}if(e.target.matches?.('[data-plan]')){const [k,m,d,r]=e.target.dataset.plan.split('|');setPlan(k,m,d,r,e.target.value);toast('Saved')}if(e.target.id==='rk'){ui.kind=e.target.value;render()}});
 document.addEventListener('submit',async e=>{
  const f=e.target;if(!['authf','invf','oinvf','linvf'].includes(f.id))return;e.preventDefault();
  const btn=f.querySelector('button.p');
@@ -696,7 +734,7 @@ function subscribeGroup(gid){
  if(subscribed[gid]===key)return;drop('g:'+gid+':');subscribed[gid]=key;if(!real)return;
  const F=fb.fs,c=n=>F.collection(fb.db,'groups',gid,n),L=(n,q,tag='')=>listen(key+n+tag,n,q||c(n),gid);
  if(['leadership','overseer','mentor'].includes(real)){for(const n of [...DATA,'roles','invites'])L(n);return}
- for(const n of ['members','weekly','library','praydays','verses'])L(n);
+ for(const n of ['members','weekly','library','praydays','verses','plan'])L(n);
  L('prayers',F.query(c('prayers'),F.where('privacy','==','Whole group')),':pub');
  L('prayers',F.query(c('prayers'),F.where('byUser','==',me.id)),':mine');
  if(mid)L('growth',F.query(c('growth'),F.where('member','==',mid)));
@@ -756,7 +794,13 @@ function route(){const h=location.hash.slice(1);view=(R[h]&&(h!=='overview'||isL
 addEventListener('hashchange',route);
 function demoPD(){let seed=7;const rnd=()=>(seed=(seed*9301+49297)%233280)/233280;
  return SAMPLE.members.filter(m=>m.status!=='Inactive'&&rnd()<.85).map(m=>{const r=.45+rnd()*.5,days=[];for(let i=0;i<21;i++)if(rnd()<r)days.push(addDays(today(),-i));return{id:'demo-'+m.id,gid:m.gid,memberId:m.id,name:m.name,days:days.sort()}})}
-function demo(){mode='preview';me={id:'demo',name:'',email:'',lead:true,as:null};for(const k of [...DATA,...OTHER])raw[k]=(SAMPLE[k]||[]).map(x=>({...x}));raw.praydays=demoPD();derive();route()}
+function demoPlan(){const out=[],month=today().slice(0,7);for(const g of SAMPLE.groups){const ms=SAMPLE.members.filter(m=>m.gid===g.id).map(m=>m.id);let i=0;const nx=()=>ms[(i++)%ms.length];
+ const wd=DAYS.indexOf(g.day),d=pd(month+'-01'),ds=[];while(ymd(d).slice(0,7)===month){if(d.getDay()===wd)ds.push(ymd(d));d.setDate(d.getDate()+1)}
+ const weeks={};for(const dt of ds){weeks[dt]={welcome:nx(),ice:nx(),worship:nx(),study:nx(),prayreq:nx(),offering:nx()}}
+ out.push({id:'assign-'+month,gid:g.id,kind:'assign',month,all:{host:ms[2]||ms[0]},weeks});
+ const fw={};ds.forEach((dt,k)=>{if(k%2===0)fw[dt]={dish1:nx(),dish2:nx(),dessert:nx()}});
+ out.push({id:'food-'+month,gid:g.id,kind:'food',month,all:{paper:nx(),drinks:nx()},weeks:fw})}return out}
+function demo(){mode='preview';me={id:'demo',name:'',email:'',lead:true,as:null};for(const k of [...DATA,...OTHER])raw[k]=(SAMPLE[k]||[]).map(x=>({...x}));raw.praydays=demoPD();raw.plan=demoPlan();derive();route()}
 (async()=>{
  if(!firebaseConfig){demo();return}
  try{

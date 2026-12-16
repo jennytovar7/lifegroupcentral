@@ -21,7 +21,8 @@ const VST=['First visit','Contacted','Returned','Joined'];
 const S={
  members:{one:'member',f:[['name','Full name','text',1],['role','Role in group','sel',ROLES],['serves','Serves as','sel',SERVES],['mentor','Mentor','mem'],['status','Status','sel',['Active','New','Inactive']],['stage','Discipleship stage','sel',STAGES],['phone','Phone','tel'],['email','Email','email'],['birthday','Birthday','date'],['joined','Joined group','date'],['notes','Notes','area']]},
  tasks:{one:'task',f:[['title','Task','text',1],['owner','Assigned to','mem'],['due','Due','date'],['cat','Category','sel',['Ministry','Outreach','Hospitality','Care','Admin']],['done','Done','chk'],['notes','Notes','area']]},
- weekly:{one:'meeting',f:[['date','Meeting date','date',1],['lesson','Lesson or passage','text'],['verse','Memory verse for this week','text'],['verseText','Memory verse text','area'],['host','Host','mem'],['lead','Discussion lead','mem'],['worship','Worship','mem'],['prayer','Prayer time','mem'],['snacks','Snacks','mem'],['kids','Kids corner','mem'],['guests','Guests and visitors attending','number'],['notes','Notes','area']]},
+ verses:{one:'memory verse',f:[['week','Week of','date',1],['verse','Verse reference (for example John 3:16)','text',1],['verseText','Verse text','area']]},
+ weekly:{one:'meeting',f:[['date','Meeting date','date',1],['lesson','Lesson or passage','text'],['host','Host','mem'],['lead','Discussion lead','mem'],['worship','Worship','mem'],['prayer','Prayer time','mem'],['snacks','Snacks','mem'],['kids','Kids corner','mem'],['guests','Guests and visitors attending','number'],['notes','Notes','area']]},
  growth:{one:'journal entry',f:[['member','Member','mem',1],['date','Date','date'],['kind','Type','sel',['Check-in','Goal','Milestone']],['text','Entry','area',1]]},
  library:{one:'study',f:[['title','Title','text',1],['author','Author or source','text'],['type','Type','sel',['Book of the Bible','Book study','Video series','Topical']],['sessions','Sessions','number'],['status','Status','sel',['Current','Planned','Completed']],['notes','Notes','area']]},
  prayers:{one:'prayer request',f:[['request','Request','area',1],['who','Praying for','text'],['by','Shared by','mem'],['privacy','Who can see it','sel',['Whole group','Leaders and mentors only']],['date','Date','date'],['status','Status','sel',['Praying','Answered']],['answer','How God answered','area']]},
@@ -64,7 +65,7 @@ const doy=d=>Math.floor((d-new Date(d.getFullYear(),0,0))/864e5);
 const vodFor=d=>VOD[doy(d)%VOD.length];
 
 const VIEWS=[['home','Home'],['reminders','Reminders'],['members','Members'],['tasks','Tasks'],['weekly','Weekly plan'],['attendance','Attendance'],['growth','Discipleship'],['scripture','Scripture'],['library','Study library'],['prayer','Prayer log'],['visitors','Visitors']];
-const DATA=['members','contacts','tasks','weekly','growth','library','prayers','visitors','dismissed','praydays'];
+const DATA=['members','contacts','tasks','weekly','growth','library','prayers','visitors','dismissed','praydays','verses'];
 const CONTACT=['phone','email','birthday','notes'];
 const OTHER=['groups','roles','invites','admins','linvites'];
 const PATH={linvites:'leadershipInvites'};
@@ -134,11 +135,18 @@ async function remove(col,gid,id){
 
 /* ---------- views ---------- */
 const nextMeeting=()=>[...st.weekly].filter(w=>w.date>=today()).sort((a,b)=>a.date<b.date?-1:1)[0];
-const vWeeks=()=>st.weekly.filter(w=>w.verse).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
-const curVerse=()=>{const vs=vWeeks();return [...vs].reverse().find(w=>w.date>=today())||vs[0]};
+const mon=d=>{const x=pd(d||today());x.setDate(x.getDate()-(x.getDay()+6)%7);return ymd(x)};
+// Weekly memory verses live in their own collection, one per week (id = that week's Monday).
+// Older verses saved on meetings still show, filed under the week of that meeting.
+const vWeeks=()=>{const out=st.verses.filter(v=>v.verse).map(v=>({...v,date:v.week||v.id,_c:'verses'}));const have=new Set(out.map(v=>v.date));
+ for(const w of st.weekly)if(w.verse){const wk=mon(w.date);if(!have.has(wk)){have.add(wk);out.push({...w,date:wk,_c:'weekly'})}}
+ return out.sort((a,b)=>String(b.date).localeCompare(String(a.date)))};
+const curVerse=()=>{const vs=vWeeks();return vs.find(v=>v.date<=today())||vs[vs.length-1]};
+const thisWeekVerse=()=>vWeeks().find(v=>v.date===mon(today()));
 const activeN=()=>st.members.filter(m=>m.status!=='Inactive').length;
-const vWhen=w=>w.date>=today()?'for the meeting on '+fd(w.date,{weekday:'long',month:'short',day:'numeric'}):'from '+fd(w.date,{month:'short',day:'numeric'});
-function setVerse(){const nm=nextMeeting();if(nm)openForm('weekly',nm);else openForm('weekly');setTimeout(()=>$('#f_verse')?.focus(),60)}
+const vWhen=v=>(v.date===mon(today())?'This week · ':v.date>today()?'Coming up · ':'')+'Week of '+fd(v.date,{month:'short',day:'numeric'});
+function setVerse(next){const wk=next?addDays(mon(today()),7):mon(today()),ex=st.verses.find(v=>v.id===wk);openForm('verses',ex||null,{week:wk});setTimeout(()=>$('#f_verse')?.focus(),60)}
+const vEdit=v=>v._c==='verses'?editBtn('verses',v,v.verse):`<span class="ro">${esc(v.verse)}</span>`;
 const dutyRows=w=>[['Host','host'],['Discussion lead','lead'],['Worship','worship'],['Prayer time','prayer'],['Snacks','snacks'],['Kids corner','kids']].map(([l,k])=>`<div><span>${l}</span>${esc(mn(w[k])||'Open')}</div>`).join('');
 const dueTxt=t=>{if(!t.due)return'';const late=!t.done&&t.due<today();return `<span class="nw ${late?'late':'sub'}">${late?'Overdue · ':'Due '}${esc(fd(t.due))}</span>`};
 const editBtn=(col,r,label)=>canEditRec(col,r)?`<button class="lnk" data-edit="${col}:${esc(r.id)}">${esc(label)}</button>`:`<span class="ro">${esc(label)}</span>`;
@@ -157,9 +165,12 @@ function duties(w){const m=myMember(),ds=DUTY.filter(([k])=>w[k]&&mem(w[k]));if(
 function homeHero(){const [ref,txt]=vodFor(new Date());return `<section class="hero home-hero"><div><div class="lbl">Verse of the day</div><blockquote>${esc(txt)}</blockquote><cite>${esc(ref)}</cite></div>${book}</section>`}
 function gatherCard(nm){const g=group();
  return `<article class="hc"><p class="hh">${svg('cal',20)}Next gathering</p>${nm?`<div class="when"><div class="dbox"><small>${esc(fd(nm.date,{weekday:'short'}).toUpperCase())}</small><b>${esc(pd(nm.date).getDate())}</b></div><div><p class="big">${esc(nm.lesson||'Lesson to be chosen')}</p><p class="sub">${esc([fd(nm.date,{month:'long',day:'numeric'}),g.time].filter(Boolean).join(' · '))}</p></div></div>${duties(nm)}`:`<p class="empty" style="padding:0">No gathering planned yet.</p>${full()?'<button class="btn" data-add="weekly">Plan a gathering</button>':''}`}<a class="more" href="#weekly">See the plan</a></article>`}
-function verseCard(v,nm){const n=activeN(),k=(v?.memorized||[]).length,snip=t=>{t=String(t||'');return t.length>90?t.slice(0,88).replace(/\s+\S*$/,'')+'…':t};
- const need=full()&&nm&&!nm.verse;const mine=v&&(v.memorized||[]).includes(myMember());
- return `<article class="hc"><p class="hh">${svg('book',20)}Memory verse</p>${v?`<p class="vref">${esc(v.verse)}</p><p class="vtxt">${esc(snip(v.verseText))}</p>${full()?`<div class="prog" role="img" aria-label="${k} of ${n} memorized"><i style="width:${n?Math.round(k/n*100):0}%"></i></div><p class="sub" style="margin:0">${k} of ${n} memorized${nm?` · recite it ${esc(fd(nm.date,{weekday:'short',month:'short',day:'numeric'}))}`:''}</p>`:mine?'<p class="okk" style="margin:0">You know this one</p>':''}`:'<p class="empty" style="padding:0">No memory verse yet.</p>'}${v&&nm&&!full()?`<p class="sub" style="margin:0">Recite it on ${esc(fd(nm.date,{weekday:'short',month:'short',day:'numeric'}))}</p>`:''}${need?`<p class="vnote">The verse to give out on ${esc(fd(nm.date))} isn't chosen yet. <button class="lnk" data-setverse>Choose it</button></p>`:''}${v?'<a class="btn hbtn" href="#scripture">Practise the verse</a>':''}</article>`}
+function verseCard(v){const n=activeN(),k=(v?.memorized||[]).length,mm=myMember(),mine=v&&(v.memorized||[]).includes(mm),isThis=v&&v.date===mon(today());
+ return `<article class="hc vcard"><p class="hh">${svg('book',20)}Memory verse of the week</p>${v?`<p class="sub" style="margin:0">${esc(vWhen(v))}</p><p class="vref">${esc(v.verse)}</p>${v.verseText?`<p class="vfull">${esc(v.verseText)}</p>`:''}
+ ${full()?`<div class="prog" role="img" aria-label="${k} of ${n} memorized"><i style="width:${n?Math.round(k/n*100):0}%"></i></div><p class="sub" style="margin:0">${k} of ${n} memorized</p>`:''}
+ ${full()&&!isThis?`<p class="vnote">This week's verse isn't chosen yet. <button class="lnk" data-setverse>Choose it</button></p>`:''}
+ <div class="vacts"><a class="btn hbtn" href="#scripture">Practise</a>${!full()&&mm?`<button class="btn ${mine?'':'p'}" data-memo="${v._c}:${esc(v.id)}:${esc(mm)}" aria-pressed="${!!mine}">${mine?'✓ I know it':'I know this verse'}</button>`:''}</div>`
+ :`<p class="empty" style="padding:0">${full()?'No memory verse yet. Pick one for the group to learn this week.':'Your leader hasn\'t chosen this week\'s verse yet.'}</p>${full()?'<button class="btn p" data-setverse>Choose this week\'s verse</button>':''}`}</article>`}
 function needsCard(){const all=remList(7),rs=all.slice(0,4),late=all.filter(r=>r.n<0).length;
  const what=r=>r.kind==='pray'?`Ask how it's going: ${r.title.replace(/^Ask how this is going: /,'')}`:r.title;
  return `<article class="hc"><p class="hh">${svg('bell',20)}Needs you this week${late?`<span class="lpill">${late} overdue</span>`:''}</p><ul class="l needs">${rs.map(r=>`<li><span class="av k-${r.kind}">${esc(r.kind==='verse'?'MV':ini(r.who))}</span><span class="grow"><span class="clamp">${esc(what(r))}</span>${r.kind==='pray'&&r.who?`<span class="sub">For ${esc(r.who)}</span>`:''}</span><span class="sub nw ${r.n<0?'late':''}">${esc(r.n<0?fd(r.date,{month:'short',day:'numeric'}):r.n===0?'Today':r.n===1?'Tomorrow':fd(r.date,{weekday:'short'}))}</span></li>`).join('')||'<li class="empty">You\'re all caught up.</li>'}</ul><a class="more" href="#reminders">All reminders${all.length>4?` (${all.length})`:''}</a></article>`}
@@ -187,7 +198,7 @@ function pdTeam(){const t=today(),rows=[...st.praydays].sort((a,b)=>pdName(a).lo
  return `<section class="panel"><div class="bar" style="margin-bottom:6px"><h3 style="margin-right:auto">Who's praying this week</h3><span class="sub">${n} prayed today</span></div>
  <ul class="l">${rows.map(p=>`<li><span class="av">${esc(ini(pdName(p)))}</span><span class="grow"><b>${esc(pdName(p))}</b>${streak(p)>=2?`<div class="sub">${streak(p)} days in a row</div>`:''}</span>${weekDots(p,pdName(p))}</li>`).join('')||'<li class="empty">No one has checked in yet. Everyone can mark their daily prayer on Home.</li>'}</ul></section>`}
 function home(){const nm=nextMeeting(),v=curVerse();
- return `${homeHero()}<div class="hgrid">${pdCard()}${gatherCard(nm)}${verseCard(v,nm)}${full()?needsCard():''}${prayCard()}</div>`}
+ return `${homeHero()}<div class="hgrid">${verseCard(v)}${pdCard()}${gatherCard(nm)}${full()?needsCard():''}${prayCard()}</div>`}
 function openMe(){armed=false;editing={custom:()=>{}};const r=myRole();
  $('#frm').innerHTML=`<h3>${esc(me.name||'You')}</h3>${me.email?`<p class="sub" style="margin:0">${esc(me.email)}</p>`:''}${cur?`<p style="margin:0">${esc(group().name||'')}${r?` · ${esc(RLABEL[r])}`:''}</p>`:''}
  <div class="acts">${cur&&manager()?'<button type="button" class="btn" data-settings>Group settings</button>':''}${mode==='live'?'<button type="button" class="btn" data-signout>Sign out</button>':''}<button type="button" class="btn p" id="fcancel" style="margin-left:auto">Close</button></div>`;
@@ -306,7 +317,7 @@ function tasks(){
 function weekly(){
  const all=[...st.weekly].sort((a,b)=>String(a.date).localeCompare(String(b.date)));
  const up=all.filter(w=>w.date>=today()),past=all.filter(w=>w.date<today()).reverse();
- const row=(w,i)=>`<div class="meet ${i===0&&w.date>=today()?'next':''}"><div class="d">${esc(fd(w.date,{month:'short',day:'numeric'}))}<small>${esc(fd(w.date,{weekday:'long'}))}</small></div><div><h3>${editBtn('weekly',w,w.lesson||'Lesson to be chosen')}</h3>${w.verse?`<p style="margin:4px 0 0;font-size:15px"><span class="tag">Memory verse</span> <b>${esc(w.verse)}</b>${full()?` <span class="sub">· ${(w.memorized||[]).length} of ${activeN()} recited</span>`:''}</p>`:w.date>=today()&&full()?`<p style="margin:4px 0 0;font-size:15px"><span class="tag a">Memory verse</span> <button class="lnk" data-edit="weekly:${esc(w.id)}" style="color:var(--acc)">Choose this week's verse</button></p>`:''}<div class="duty">${dutyRows(w)}</div>${w.date<=today()&&full()?`<p style="margin:10px 0 0;font-size:15px"><a href="#attendance" data-goatt="${esc(w.id)}" style="color:var(--gt);font-weight:600">${Array.isArray(w.present)?`Attendance: ${w.present.length} members${+w.guests?' + '+(+w.guests)+' guest'+(+w.guests===1?'':'s'):''}`:'Take attendance'}</a></p>`:''}${w.notes?`<p class="sub" style="margin:8px 0 0">${esc(w.notes)}</p>`:''}</div></div>`;
+ const row=(w,i)=>`<div class="meet ${i===0&&w.date>=today()?'next':''}"><div class="d">${esc(fd(w.date,{month:'short',day:'numeric'}))}<small>${esc(fd(w.date,{weekday:'long'}))}</small></div><div><h3>${editBtn('weekly',w,w.lesson||'Lesson to be chosen')}</h3>${w.verse?`<p style="margin:4px 0 0;font-size:15px"><span class="tag">Memory verse</span> <b>${esc(w.verse)}</b>${full()?` <span class="sub">· ${(w.memorized||[]).length} of ${activeN()} recited</span>`:''}</p>`:(()=>{const v=w.date>=today()&&vWeeks().find(x=>x.date===mon(w.date));return v?`<p style="margin:4px 0 0;font-size:15px"><span class="tag">Memory verse</span> <b>${esc(v.verse)}</b></p>`:''})()}<div class="duty">${dutyRows(w)}</div>${w.date<=today()&&full()?`<p style="margin:10px 0 0;font-size:15px"><a href="#attendance" data-goatt="${esc(w.id)}" style="color:var(--gt);font-weight:600">${Array.isArray(w.present)?`Attendance: ${w.present.length} members${+w.guests?' + '+(+w.guests)+' guest'+(+w.guests===1?'':'s'):''}`:'Take attendance'}</a></p>`:''}${w.notes?`<p class="sub" style="margin:8px 0 0">${esc(w.notes)}</p>`:''}</div></div>`;
  const g=group();
  return `<div class="bar"><h2>Weekly plan</h2><span class="sub">${esc([g.day&&g.day+'s',g.time,g.place].filter(Boolean).join(' · '))}</span>${addBtn('weekly','Plan a meeting')}</div>
  <section>${up.map(row).join('')||'<p class="empty">No upcoming meetings. Plan the next one to assign hosts, worship, snacks and more.</p>'}</section>
@@ -358,8 +369,7 @@ function remList(win){
   out.push({key:'care-'+m.id+'-'+lastT,kind:'care',date:today(),who:m.name,id:m.id,title:`Check in with ${m.name}`,sub:`Missed the last ${a.miss} meetings`+(m.phone?' · '+nb(m.phone):'')})}
  for(const p of st.prayers){if(p.status==='Answered'||!p.date)continue;const age=-dUntil(p.date);if(age<14)continue;const k=Math.floor(age/14),d=addDays(p.date,k*14);
   out.push({key:'pray-'+p.id+'-'+k,kind:'pray',date:d,who:p.who||mn(p.by),id:p.id,title:`Ask how this is going: ${p.request}`,sub:`For ${p.who||'—'} · praying ${age} days`})}
- for(const w of st.weekly){if(w.verse||w.date<today())continue;
-  out.push({key:'verse-'+w.id,kind:'verse',date:addDays(w.date,-6)<today()?today():addDays(w.date,-6),who:'MV',id:w.id,title:`Choose the memory verse for ${fd(w.date,{weekday:'long',month:'short',day:'numeric'})}`,sub:w.lesson||'Weekly memory verse'})}
+ {const wk=mon(today());if(!vWeeks().some(v=>v.date===wk))out.push({key:'verse-'+wk,kind:'verse',date:today(),who:'MV',id:wk,title:`Choose the memory verse for the week of ${fd(wk,{month:'short',day:'numeric'})}`,sub:'Weekly memory verse'})}
  for(const t of st.tasks){if(t.done||!t.due)continue;
   out.push({key:'task-'+t.id,kind:'task',date:t.due,who:mn(t.owner)||'?',id:t.id,title:t.title,sub:mn(t.owner)||'Unassigned'})}
  return out.map(r=>({...r,n:dUntil(r.date)})).filter(r=>!gone.has(r.key)&&r.n<=win&&(r.kind!=='task'||r.n<=2)).sort((a,b)=>a.n-b.n||a.title.localeCompare(b.title));
@@ -392,7 +402,7 @@ const remBtns=r=>{const cal=`<button class="btn s" data-ics="${esc(r.key)}">Add 
   visit:`<button class="btn s" data-fu="${esc(r.id)}">Followed up</button><button class="btn s" data-snz="${esc(r.id)}">Snooze 3 days</button>`,
   care:`<button class="btn s" data-dis="${esc(r.key)}">Checked in</button><button class="btn s" data-care="${esc(r.id)}">Make a task</button>`,
   pray:`<button class="btn s" data-dis="${esc(r.key)}">Asked</button><button class="btn s" data-ans="${esc(r.id)}">Answered</button>`,
-  task:`<button class="btn s" data-tog="${esc(r.id)}">Done</button>`,verse:`<button class="btn s" data-edit="weekly:${esc(r.id)}">Choose verse</button>`}[r.kind];return b+cal};
+  task:`<button class="btn s" data-tog="${esc(r.id)}">Done</button>`,verse:`<button class="btn s" data-setverse>Choose verse</button>`}[r.kind];return b+cal};
 function reminders(){
  const all=remList(ui.win),list=all.filter(r=>!ui.kind||r.kind===ui.kind);
  const grp=[['Overdue',r=>r.n<0],['Today',r=>r.n===0],['This week',r=>r.n>0&&r.n<=7],['Later',r=>r.n>7]];
@@ -410,7 +420,7 @@ function reminders(){
    <li>Members who miss two meetings in a row get a check-in.</li>
    <li>Open prayer requests come back every two weeks so someone asks how it's going.</li>
    <li>Tasks appear two days before they're due.</li>
-   <li>Each upcoming meeting without a memory verse reminds you to choose one, starting six days before.</li></ul>
+   <li>If this week has no memory verse yet, you're reminded to choose one.</li></ul>
  </aside></div>`;
 }
 
@@ -419,18 +429,19 @@ function gStats(g){return withGroup(g.id,()=>{const act=st.members.filter(m=>m.s
  return{g,act:act.length,avg:avgAtt(),last,rate:L4.length&&act.length?Math.round(L4.reduce((s,w)=>s+w.present.length,0)/L4.length/act.length*100):null,
   pray:st.prayers.filter(p=>p.status!=='Answered').length,vis:st.visitors.filter(v=>v.stage!=='Joined').length,joined:st.visitors.filter(v=>v.stage==='Joined').length,
   open:st.tasks.filter(t=>!t.done).length,over:st.tasks.filter(t=>!t.done&&t.due&&t.due<today()).length,care:act.filter(m=>memberAtt(m).miss>=2).length,
-  due:remList(0).length,nm:nextMeeting(),stages:STAGES.map(s=>act.filter(m=>(m.stage||'Connect')===s).length),
+  due:remList(0).length,nm:nextMeeting(),vwk:thisWeekVerse(),stages:STAGES.map(s=>act.filter(m=>(m.stage||'Connect')===s).length),
   leaders:act.filter(m=>m.role==='Leader/Overseer').map(m=>m.name),mix:ROLES.slice(1).map(r=>[r,act.filter(m=>m.role===r).length]).filter(x=>x[1])}})}
 function gCard(x){const g=x.g,fl=[];
  if(!x.last)fl.push('No attendance taken yet');else if(-dUntil(x.last.date)>14)fl.push('No attendance since '+fd(x.last.date));
  if(x.care)fl.push(`${x.care} member${x.care===1?'':'s'} missing meetings`);
  if(x.over)fl.push(`${x.over} overdue task${x.over===1?'':'s'}`);
- if(x.nm&&!x.nm.verse)fl.push('Memory verse not chosen');
+ if(!x.vwk)fl.push('No memory verse this week');
  if(x.due)fl.push(`${x.due} reminder${x.due===1?'':'s'} due`);
  const nf=fl.filter(f=>!/reminder/.test(f)).length,hl=nf>=3?'bad':nf?'warn':'ok',hlt={ok:'On track',warn:'Needs a look',bad:'Needs attention'}[hl];
  return `<article class="panel gc"><div class="hd"><h3><button class="lnk" data-open="${esc(g.id)}">${esc(g.name||'Untitled group')}</button></h3><span class="health ${hl}">${hlt}</span></div>
  <p class="sub" style="margin:0">${esc([g.day&&g.day+'s',g.time].filter(Boolean).join(' · '))}${x.leaders.length?' · Led by '+esc(x.leaders.join(', ')):''}</p>
  <p class="gnext">${x.nm?`<b>Next: ${esc(fd(x.nm.date,{weekday:'short',month:'short',day:'numeric'}))}</b> · ${esc(x.nm.lesson||'Lesson to be chosen')}`:'No upcoming meeting planned'}</p>
+ ${x.vwk?`<p class="gnext">Memory verse: <b>${esc(x.vwk.verse)}</b></p>`:''}
  <p class="gnums"><span><b>${x.act}</b> members</span><span><b>${x.rate==null?'–':x.rate+'%'}</b> come each week</span></p>
  ${fl.length?`<ul class="flags">${fl.slice(0,2).map(f=>`<li>${esc(f)}</li>`).join('')}${fl.length>2?`<li class="more1">and ${fl.length-2} more</li>`:''}</ul>`:''}
  <button class="btn s" data-open="${esc(g.id)}">Open group</button></article>`}
@@ -461,18 +472,18 @@ function practice(t){
 }
 function scripture(){
  const d=new Date(),plan=[...Array(7)].map((_,i)=>{const x=new Date(d);x.setDate(d.getDate()+i);return[x,vodFor(x)]});
- const vs=vWeeks(),nm=nextMeeting();
+ const vs=vWeeks(),tw=thisWeekVerse();
  const cur=vs.find(v=>v.id===ui.verse)||curVerse();
  const act=byName().filter(m=>m.status!=='Inactive');
  const seg=[['read','Read'],['first','First letters'],['hide','Hide words']].map(([k,l])=>`<button data-pm="${k}" aria-pressed="${ui.pm===k}">${l}</button>`).join('');
- return `<div class="bar"><h2>Scripture memorization</h2>${full()?`<button class="btn p" data-setverse>${nm&&nm.verse?'Change this week\'s verse':'Choose this week\'s verse'}</button>`:''}</div>
- <p class="sub" style="margin:-8px 0 18px">A new memory verse each week. Practise it during the week and recite it at the next meeting.</p>
+ return `<div class="bar"><h2>Scripture memorization</h2>${full()?`<button class="btn" data-setverse="next">Plan next week's verse</button><button class="btn p" data-setverse>${tw?'Change this week\'s verse':'Choose this week\'s verse'}</button>`:''}</div>
+ <p class="sub" style="margin:-8px 0 18px">One memory verse each week, Monday to Sunday. Practise it all week and say it together when you meet.</p>
  <div class="grid2 wide">
- <section class="panel">${cur?`<div class="bar" style="margin-bottom:6px"><h3 style="margin-right:auto">${editBtn('weekly',cur,cur.verse)}</h3><div class="seg">${seg}</div></div><p class="sub" style="margin:-4px 0 0">Memory verse ${esc(vWhen(cur))}</p>
+ <section class="panel">${cur?`<div class="bar" style="margin-bottom:6px"><h3 style="margin-right:auto">${vEdit(cur)}</h3><div class="seg">${seg}</div></div><p class="sub" style="margin:-4px 0 0">${esc(vWhen(cur))}</p>
   <p class="verse" id="pv">${practice(String(cur.verseText||''))}</p>${ui.pm==='hide'?'<p class="sub">Say each word, then tap it to check.</p>':''}
-  ${full()?'':`<p class="sub" style="margin-top:14px">${(cur.memorized||[]).length} people in the group have this one memorized.</p>`}<p class="sub" style="margin-top:14px">${full()?'Who has it memorized? Tap a name to mark it.':'Got it memorized? Tap your name.'}</p><div class="mems">${act.filter(m=>full()||m.id===myMember()).map(m=>`<button data-memo="${esc(cur.id)}:${esc(m.id)}" aria-pressed="${(cur.memorized||[]).includes(m.id)}">${esc(m.name)}</button>`).join('')}</div>`:`<p class="empty">${full()?'Choose a memory verse for the next meeting so the group can learn it together this week.':'Your leader hasn\'t chosen a memory verse yet.'}</p>`}
+  ${full()?'':`<p class="sub" style="margin-top:14px">${(cur.memorized||[]).length} people in the group have this one memorized.</p>`}<p class="sub" style="margin-top:14px">${full()?'Who has it memorized? Tap a name to mark it.':'Got it memorized? Tap your name.'}</p><div class="mems">${act.filter(m=>full()||m.id===myMember()).map(m=>`<button data-memo="${cur._c}:${esc(cur.id)}:${esc(m.id)}" aria-pressed="${(cur.memorized||[]).includes(m.id)}">${esc(m.name)}</button>`).join('')}</div>`:`<p class="empty">${full()?'Choose a memory verse so the group can learn it together this week.':'Your leader hasn\'t chosen a memory verse yet.'}</p>`}
  </section>
- <section class="panel"><h3>Week by week</h3><ul class="l">${vs.map(v=>`<li><div class="grow"><button class="lnk" data-pick="${esc(v.id)}">${esc(v.verse)}</button><div class="sub">${esc(fd(v.date,{month:'short',day:'numeric',year:'numeric'}))}${v.lesson?' · '+esc(v.lesson):''} · ${(v.memorized||[]).length} recited</div></div></li>`).join('')||'<li class="empty">None yet.</li>'}</ul></section></div>
+ <section class="panel"><h3>Week by week</h3><ul class="l">${vs.map(v=>`<li><div class="grow"><button class="lnk" data-pick="${esc(v.id)}">${esc(v.verse)}</button><div class="sub">Week of ${esc(fd(v.date,{month:'short',day:'numeric',year:'numeric'}))} · ${(v.memorized||[]).length} recited</div></div></li>`).join('')||'<li class="empty">None yet.</li>'}</ul></section></div>
  <div class="bar" style="margin-top:32px"><h2>Daily scripture</h2><span class="sub">King James Version, one verse a day</span></div>
  <section class="panel"><ul class="l">${plan.map(([x,v],i)=>`<li><div style="width:6.5em;flex:none"><b class="nw">${i?esc(x.toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'})):'Today'}</b></div><div class="grow"><b>${esc(v[0])}</b><div class="sub" style="font-size:15px">${esc(v[1])}</div></div></li>`).join('')}</ul></section>`;
 }
@@ -576,7 +587,7 @@ function openForm(col,rec,preset){
 $('#frm').addEventListener('submit',e=>{e.preventDefault();if(!editing)return;if(editing.custom){editing.custom();$('#dlg').close();return}
  const {col,rec}=editing,out={...(rec||{})};
  for(const [k,,t] of S[col].f){const el=document.getElementById('f_'+k);out[k]=t==='chk'?el.checked:t==='number'?(el.value===''?'':+el.value):el.value.trim()}
- if(col==='weekly'&&out.verse&&!out.memorized)out.memorized=[];
+ if(col==='verses'){out.week=mon(out.week);const ex=st.verses.find(v=>v.id===out.week&&v!==rec);out.memorized=ex?.memorized||rec?.memorized||[];if(rec&&rec.id!==out.week)del('verses',rec.id);out.id=out.week}
  if(!rec&&(col==='prayers'||col==='growth'))out.byUser=me.id;
  let newG=null;if(col==='groups'&&!rec){out.id=uid();newG=out.id}
  if(col==='prayers'&&out.answer&&out.status==='Praying'&&!rec?.answer)out.status='Answered';
@@ -612,8 +623,8 @@ document.addEventListener('click',e=>{
  if('as' in d){me.as=d.as||null;if(me.as)location.hash='home';render();return}
  if(d.tog){const t=st.tasks.find(x=>x.id===d.tog);if(t){save('tasks',{...t,done:!t.done});toast(t.done?'Reopened':'Done')}return}
  if(d.mv){const [c,id,dl]=d.mv.split(':');const r=st[c].find(x=>x.id===id);const L=c==='members'?STAGES:VST;if(r){const i=Math.max(0,Math.min(L.length-1,L.indexOf(r.stage||L[0])+ +dl));save(c,{...r,stage:L[i]});if(c==='members'&&+dl>0)save('growth',{member:id,date:today(),kind:'Milestone',text:'Moved to '+L[i]+' on the discipleship track.'})}return}
- if(d.memo){const [vid,mid]=d.memo.split(':');const v=st.weekly.find(x=>x.id===vid);if(v){const s=new Set(v.memorized||[]);s.has(mid)?s.delete(mid):s.add(mid);save('weekly',{...v,memorized:[...s]})}return}
- if('setverse' in d)return setVerse();
+ if(d.memo){const [c,vid,mid]=d.memo.split(':');const v=st[c]?.find(x=>x.id===vid);if(v){const s=new Set(v.memorized||[]);const on=!s.has(mid);on?s.add(mid):s.delete(mid);save(c,{...v,memorized:[...s]});if(on&&!full())toast('Well done!')}return}
+ if('setverse' in d)return setVerse(d.setverse==='next');
  if(d.pm){ui.pm=d.pm;return render()}
  if(d.win){ui.win=+d.win;return render()}
  if(d.dis){save('dismissed',{id:d.dis,date:today()});toast('Done');return}
@@ -685,7 +696,7 @@ function subscribeGroup(gid){
  if(subscribed[gid]===key)return;drop('g:'+gid+':');subscribed[gid]=key;if(!real)return;
  const F=fb.fs,c=n=>F.collection(fb.db,'groups',gid,n),L=(n,q,tag='')=>listen(key+n+tag,n,q||c(n),gid);
  if(['leadership','overseer','mentor'].includes(real)){for(const n of [...DATA,'roles','invites'])L(n);return}
- for(const n of ['members','weekly','library','praydays'])L(n);
+ for(const n of ['members','weekly','library','praydays','verses'])L(n);
  L('prayers',F.query(c('prayers'),F.where('privacy','==','Whole group')),':pub');
  L('prayers',F.query(c('prayers'),F.where('byUser','==',me.id)),':mine');
  if(mid)L('growth',F.query(c('growth'),F.where('member','==',mid)));

@@ -103,6 +103,14 @@ service cloud.firestore {
         allow update: if isFull(g) || (hasRole(g)
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memorized', 'updated']));
       }
+      // Memory verse of the week, one per week (id = that week's Monday), not tied to a meeting.
+      match /verses/{week} {
+        allow read: if isMember(g);
+        allow create, delete: if isFull(g);
+        // Disciples and visitors may only tick that they know it.
+        allow update: if isFull(g) || (hasRole(g)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memorized', 'updated']));
+      }
       match /library/{id} {
         allow read: if isMember(g);
         allow write: if isFull(g);

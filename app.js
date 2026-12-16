@@ -414,7 +414,7 @@ function reminders(){
  </aside></div>`;
 }
 
-const STC=['#cfe7de','#93cbb8','#4fa88f','#237d67','#0f4f43'];
+const STC=['#d6e0ee','#a7bbd6','#6f8fb8','#3d6491','#1f3a5f'];
 function gStats(g){return withGroup(g.id,()=>{const act=st.members.filter(m=>m.status!=='Inactive'),T=taken(),last=T[T.length-1],L4=T.slice(-4);
  return{g,act:act.length,avg:avgAtt(),last,rate:L4.length&&act.length?Math.round(L4.reduce((s,w)=>s+w.present.length,0)/L4.length/act.length*100):null,
   pray:st.prayers.filter(p=>p.status!=='Answered').length,vis:st.visitors.filter(v=>v.stage!=='Joined').length,joined:st.visitors.filter(v=>v.stage==='Joined').length,
@@ -499,15 +499,15 @@ function visitors(){
 }
 
 const R={overview,home,mygrowth,people,reminders,members,tasks,weekly,attendance,growth,scripture,library,prayer,visitors};
-const book=`<svg viewBox="0 0 320 210" aria-hidden="true"><g stroke="#ffe2d9" stroke-width="2" stroke-linecap="round">${[...Array(9)].map((_,i)=>{const a=(-160+i*17.5)*Math.PI/180;return `<line class="ray" x1="${160+Math.cos(a)*52}" y1="${78+Math.sin(a)*52}" x2="${160+Math.cos(a)*78}" y2="${78+Math.sin(a)*78}" style="animation-delay:${i*.3}s" opacity=".6"/>`}).join('')}</g>
-<ellipse cx="160" cy="196" rx="140" ry="9" fill="#06302a" opacity=".55"/>
-<path d="M160 90C124 74 66 72 20 86V190C66 178 124 180 160 196Z" fill="#f7fbf9"/><path d="M160 90C196 74 254 72 300 86V190C254 178 196 180 160 196Z" fill="#dcefe8"/>
-<path d="M160 90V196C150 190 140 186 128 184V100C140 94 150 92 160 90Z" fill="#c9ded6" opacity=".7"/>
-<g stroke="#9cb9ae" stroke-width="3" stroke-linecap="round">${[0,1,2,3,4,5,6].map(i=>`<line x1="40" y1="${104+i*11}" x2="${i===6?100:140}" y2="${100+i*11}"/><line x1="180" y1="${100+i*11}" x2="${i===6?230:280}" y2="${104+i*11}"/>`).join('')}</g>
-<path d="M156 194V206L162 200L168 206V194" fill="#e4573d"/><path d="M162 92C166 120 158 160 162 196" stroke="#e4573d" stroke-width="5" fill="none"/></svg>`;
+const book=`<svg viewBox="0 0 320 210" aria-hidden="true"><g stroke="#f2d9a0" stroke-width="2" stroke-linecap="round">${[...Array(9)].map((_,i)=>{const a=(-160+i*17.5)*Math.PI/180;return `<line class="ray" x1="${160+Math.cos(a)*52}" y1="${78+Math.sin(a)*52}" x2="${160+Math.cos(a)*78}" y2="${78+Math.sin(a)*78}" style="animation-delay:${i*.3}s" opacity=".6"/>`}).join('')}</g>
+<ellipse cx="160" cy="196" rx="140" ry="9" fill="#0f2440" opacity=".55"/>
+<path d="M160 90C124 74 66 72 20 86V190C66 178 124 180 160 196Z" fill="#f8fafd"/><path d="M160 90C196 74 254 72 300 86V190C254 178 196 180 160 196Z" fill="#dde6f2"/>
+<path d="M160 90V196C150 190 140 186 128 184V100C140 94 150 92 160 90Z" fill="#c8d4e5" opacity=".7"/>
+<g stroke="#9fb1c9" stroke-width="3" stroke-linecap="round">${[0,1,2,3,4,5,6].map(i=>`<line x1="40" y1="${104+i*11}" x2="${i===6?100:140}" y2="${100+i*11}"/><line x1="180" y1="${100+i*11}" x2="${i===6?230:280}" y2="${104+i*11}"/>`).join('')}</g>
+<path d="M156 194V206L162 200L168 206V194" fill="#e3b04b"/><path d="M162 92C166 120 158 160 162 196" stroke="#e3b04b" stroke-width="5" fill="none"/></svg>`;
 
 
-const hero=()=>{const [ref,txt]=vodFor(new Date());return `<section class="hero"><div class="wrap" style="width:100%"><div class="lbl">Verse of the day · ${esc(new Date().toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'}))}</div><blockquote>${esc(txt)}</blockquote><cite>${esc(ref)} (KJV)</cite></div>${book}</section>`};
+const hero=()=>{const [ref,txt]=vodFor(new Date());return `<section class="hero"><div class="wrap" style="width:100%"><div class="brand"><img src="logo.png" alt="">Life Groups Central</div><div class="lbl">Verse of the day · ${esc(new Date().toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'}))}</div><blockquote>${esc(txt)}</blockquote><cite>${esc(ref)} (KJV)</cite></div>${book}</section>`};
 function authView(){
  const e=`<p class="err" id="aerr" role="alert">${esc(ui.aerr)}</p>`,u=fb?.auth?.currentUser;
  if(mode==='verify')return `<section class="panel auth"><h2>Confirm your email</h2><p>We sent a link to <b>${esc(u?.email||'')}</b>. Open it to confirm your address, then come back here.</p>${e}<div class="acts"><button class="btn p" data-verified>I've confirmed it</button><button class="btn" data-resend>Send the link again</button></div><p class="sub">Can't find it? Check your spam or promotions folder.</p></section>`;

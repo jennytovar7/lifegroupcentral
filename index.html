@@ -5,18 +5,19 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Life Groups Central</title>
 <meta name="description" content="Life Groups Central: a hub for running church life groups. Members, roles, tasks, weekly plans, attendance, reminders, discipleship, prayer, scripture memory, study library and visitor follow-up.">
-<meta name="theme-color" content="#0f5e4f">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 34 34%22%3E%3Crect width=%2234%22 height=%2234%22 rx=%228%22 fill=%22%230f5e4f%22/%3E%3Cpath d=%22M17 9C13 6 7 6 3 8v19c4-2 10-2 14 1z%22 fill=%22%23fff%22/%3E%3Cpath d=%22M17 9c4-3 10-3 14-1v19c-4-2-10-2-14 1z%22 fill=%22%23d8efe7%22/%3E%3C/svg%3E">
+<meta name="theme-color" content="#1f3a5f">
+<link rel="icon" type="image/png" href="favicon-32.png">
+<link rel="apple-touch-icon" href="icon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
 <style>
 /* VOICE everyday ministry: warm, calm, clear working parts
    IDEA a well-kept group leader's binder, opened on a Bible with a ribbon marker
    PICTURE the day's verse set large on a deep green field beside a drawn open book; inner views are the boards and lists themselves
-   COLOUR white ground, evergreen #0f5e4f fields, pale leaf #e4f1ec panels, coral ribbon #e4573d accent; night is the same at dusk
+   COLOUR white ground, New Life navy #1f3a5f fields, pale blue #e8eef6 panels, gold #e3b04b accent; night is the same at dusk
    TYPE DM Serif Display for titles and scripture + Figtree for everything working
    LAYOUT green header with nav; home: verse band then a 3-column dashboard; boards scroll sideways on phones, lists stack */
-:root{color-scheme:light dark;--bg:light-dark(#ffffff,#111715);--ink:light-dark(#16201c,#e7eeea);--mut:light-dark(#5b6963,#9fb0a9);--g:light-dark(#0f5e4f,#0f4a3f);--gt:light-dark(#0f5e4f,#7fd1b9);--leaf:light-dark(#e4f1ec,#1a2522);--card:light-dark(#ffffff,#161e1b);--line:light-dark(#d7e3de,#2a3833);--acc:light-dark(#bb3a1f,#ff8a6e);--warn:light-dark(#b3261e,#ff9a8f)}
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#10141c);--ink:light-dark(#172031,#e8ecf3);--mut:light-dark(#5a6474,#a0aabb);--g:light-dark(#1f3a5f,#1a3050);--gt:light-dark(#1f3a5f,#9cc0ec);--leaf:light-dark(#e8eef6,#1b2433);--card:light-dark(#ffffff,#161c27);--line:light-dark(#d5deea,#2a3445);--acc:light-dark(#8a5a0a,#f0c060);--gold:#e3b04b;--warn:light-dark(#b3261e,#ff9a8f)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
@@ -29,7 +30,9 @@ button{cursor:pointer}
 .band{padding-inline:max(4vw,16px)}
 .wrap{max-width:1240px;margin:0 auto}
 .logo{display:flex;align-items:center;gap:10px;font-family:"DM Serif Display",Georgia,serif;font-size:24px}
-.logo svg{flex:none}
+.logo svg,.logo img{flex:none}
+.brand{display:flex;align-items:center;gap:12px;font-family:"DM Serif Display",Georgia,serif;font-size:26px;margin-bottom:18px}
+.brand img{width:44px;height:44px}
 .grp{margin-left:auto;background:none;border:1px solid #ffffff55;border-radius:999px;color:#fff;padding:8px 14px;min-height:40px;text-align:left;line-height:1.25;font-size:14px}
 .grp b{display:block;font-size:15px}
 .gbox .grp{margin-left:0}
@@ -53,13 +56,14 @@ main{padding-block:28px 64px}
 .note{background:var(--leaf);border-radius:12px;padding:10px 14px;margin-bottom:20px;display:flex;gap:12px;align-items:center;flex-wrap:wrap;font-size:15px}
 .note button{margin-left:auto}
 .hero blockquote{margin:0;font-family:"DM Serif Display",Georgia,serif;font-size:clamp(24px,3.2vw,36px);line-height:1.2;text-wrap:balance}
-.hero cite{display:block;margin-top:14px;font-style:normal;font-weight:600;color:#ffd6cb}
+.hero cite{display:block;margin-top:14px;font-style:normal;font-weight:600;color:#f2c879}
 .hero .lbl{color:#ffffffb3;font-size:15px;margin-bottom:10px}
 .bar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:18px}
 .bar h2{margin-right:auto}
 .btn{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:9px 14px;min-height:44px;font-weight:600}
 .btn:hover{border-color:var(--gt)}
-.btn.p{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn.p{background:var(--gold);border-color:var(--gold);color:#172031}
+.btn.p:hover{filter:brightness(1.06)}
 .btn.s{min-height:34px;padding:4px 10px;font-size:14px}
 button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
 input,select,textarea{font-size:16px;border:1px solid var(--line);background:var(--card);border-radius:10px;padding:9px 12px;min-height:44px;width:100%}
@@ -128,7 +132,7 @@ li>.row{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;flex:none}
 .trk{height:22px;background:var(--leaf);border-radius:6px;display:flex;overflow:hidden}
 .trk i{display:block;background:var(--gt)}
 .trk i.gu{background:var(--acc)}
-.cnt{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 6px;border-radius:999px;background:var(--acc);color:#fff;font-size:13px;margin-left:4px}
+.cnt{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 6px;border-radius:999px;background:var(--warn);color:#fff;font-size:13px;margin-left:4px}
 .rem .row{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;align-items:center}
 .av.k-bday{background:color-mix(in srgb,var(--acc) 12%,transparent);color:var(--acc)}
 .ro{font-weight:600}
@@ -164,7 +168,7 @@ textarea{min-height:90px;resize:vertical}
 .inv label:first-child{grid-column:1/-1}
 @media(max-width:640px){.inv{grid-template-columns:minmax(0,1fr)}}
 /* ---- app shell: sidebar on computers, header + bottom tabs on phones ---- */
-:root{--soft:light-dark(#f4f7f6,#0d1311)}
+:root{--soft:light-dark(#f4f6fa,#0d1118)}
 .shell{display:flex;min-height:100vh}
 .side{flex:0 0 244px;background:var(--g);color:#fff;display:flex;flex-direction:column;gap:6px;padding:22px 14px;position:sticky;top:0;height:100vh;box-sizing:border-box;overflow-y:auto}
 .side .logo{font-size:22px;padding:0 8px 20px}
@@ -173,9 +177,9 @@ textarea{min-height:90px;resize:vertical}
 .side nav a:hover{background:#ffffff14;color:#fff}
 .side nav a[aria-current]{background:#ffffff24;color:#fff}
 .sfoot{margin-top:auto;display:grid;gap:10px;padding-top:16px}
-.gcard{background:#0a4a3e;border-radius:14px;padding:12px;display:grid;gap:6px;font-size:14px;color:#ffffffcc}
+.gcard{background:#16304f;border-radius:14px;padding:12px;display:grid;gap:6px;font-size:14px;color:#ffffffcc}
 .gcard b{color:#fff;font-size:15px}
-.gcard .lnk{color:#ffd6cb;font-size:14px}
+.gcard .lnk{color:#f2c879;font-size:14px}
 .acct{display:flex;gap:8px;align-items:center;font-size:14px;color:#ffffffcc;padding:0 4px}
 .acct span{margin-right:auto;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .acct button{background:none;border:1px solid #ffffff55;border-radius:999px;color:#fff;padding:6px 12px;min-height:36px;font-weight:600;font-size:14px}
@@ -197,7 +201,7 @@ textarea{min-height:90px;resize:vertical}
 .hero svg{width:100%;height:auto;max-height:140px}
 #heroWrap .hero{margin:24px max(4vw,16px) 0;max-width:1240px}
 .hgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:20px}
-.hc{background:var(--card);border-radius:20px;padding:22px;box-shadow:0 1px 3px #0f5e4f14,0 8px 24px #0f5e4f0a;display:flex;flex-direction:column;gap:12px}
+.hc{background:var(--card);border-radius:20px;padding:22px;box-shadow:0 1px 3px #1f3a5f14,0 8px 24px #1f3a5f0a;display:flex;flex-direction:column;gap:12px}
 .hh{display:flex;align-items:center;gap:10px;color:var(--gt);font-weight:600;margin:0}
 .when{display:flex;gap:16px;align-items:center}
 .when p{margin:0}
@@ -289,7 +293,7 @@ table{font-size:14px}.stack thead{display:none}.stack tr{display:grid;padding-bl
 <body class="bare">
 <div class="shell">
  <aside class="side" aria-label="Main menu">
-  <div class="logo"><svg width="30" height="30" viewBox="0 0 34 34" aria-hidden="true"><path d="M17 9C13 6 7 6 3 8v19c4-2 10-2 14 1z" fill="#fff"/><path d="M17 9c4-3 10-3 14-1v19c-4-2-10-2-14 1z" fill="#d8efe7"/><path d="M15.5 28v5l1.5-1.5 1.5 1.5v-5" fill="#e4573d"/></svg>Life Groups Central</div>
+  <div class="logo"><img src="logo.png" width="38" height="38" alt="">Life Groups Central</div>
   <nav id="nav" aria-label="Sections"></nav>
   <div class="sfoot"><div id="sgrp"></div><div class="acct" id="acct"></div></div>
  </aside>

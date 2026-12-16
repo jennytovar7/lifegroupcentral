@@ -1,6 +1,7 @@
 // Life Groups Central: church life group hub. Firebase Auth + Firestore, hosted as a static site.
 import { firebaseConfig } from './firebase-config.js';
 import { SAMPLE } from './sample-data.js';
+import { MEMORY_VERSES } from './memory-verses.js';
 
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -142,6 +143,18 @@ const vWeeks=()=>{const out=st.verses.filter(v=>v.verse).map(v=>({...v,date:v.we
  for(const w of st.weekly)if(w.verse){const wk=mon(w.date);if(!have.has(wk)){have.add(wk);out.push({...w,date:wk,_c:'weekly'})}}
  return out.sort((a,b)=>String(b.date).localeCompare(String(a.date)))};
 const curVerse=()=>{const vs=vWeeks();return vs.find(v=>v.date<=today())||vs[vs.length-1]};
+// Suggested verses for a week: a different set each week, skipping ones the group has already had.
+const normRef=r=>String(r||'').toLowerCase().replace(/\s+/g,'');
+function vIdeas(week,n){const used=new Set(vWeeks().map(v=>normRef(v.verse)));let pool=MEMORY_VERSES.filter(v=>!used.has(normRef(v[0])));if(!pool.length)pool=MEMORY_VERSES;
+ const xmas=pool.find(v=>v[1]==='Christmas');if(xmas)pool=pool.filter(v=>v!==xmas);
+ const wk=Math.floor(pd(week).getTime()/6048e5),start=((wk*7+(ui.vOff||0)*n)%pool.length+pool.length)%pool.length,out=[];
+ for(let i=0;i<Math.min(n,pool.length);i++)out.push(pool[(start+i)%pool.length]);
+ if(xmas&&week.slice(5,7)==='12'&&!ui.vOff){out.unshift(xmas);out.length=Math.min(out.length,n)}return out}
+const ideaBtns=(week,n,attr)=>vIdeas(week,n).map(([r,th])=>`<button type="button" class="videa" ${attr}="${esc(r)}"><b>${esc(r)}</b><small>${esc(th)}</small></button>`).join('');
+function pickVerse(ref){const v=MEMORY_VERSES.find(x=>x[0]===ref);if(!v)return;const wk=mon(today()),ex=st.verses.find(x=>x.id===wk);
+ save('verses',{...(ex||{}),id:wk,week:wk,verse:v[0],verseText:v[2],memorized:ex?.memorized||[]});ui.vOff=0;toast(`${v[0]} is this week's verse`)}
+function fillIdeas(){const el=$('#videas');if(!el)return;const w=$('#f_week');if(w&&!w.dataset.ideas){w.dataset.ideas=1;w.addEventListener('change',fillIdeas)}const wk=mon(w?.value||today());
+ el.innerHTML=`<p class="sub" style="margin:0 0 6px">Suggestions for this week. Tap one, or type your own below.</p><div class="vpick">${ideaBtns(wk,6,'data-vfill')}</div><button type="button" class="lnk vmore" data-vmoref>Show other options</button>`}
 const thisWeekVerse=()=>vWeeks().find(v=>v.date===mon(today()));
 const activeN=()=>st.members.filter(m=>m.status!=='Inactive').length;
 const vWhen=v=>(v.date===mon(today())?'This week · ':v.date>today()?'Coming up · ':'')+'Week of '+fd(v.date,{month:'short',day:'numeric'});
@@ -199,9 +212,9 @@ function gatherCard(nm){const g=group();
 function verseCard(v){const n=activeN(),k=(v?.memorized||[]).length,mm=myMember(),mine=v&&(v.memorized||[]).includes(mm),isThis=v&&v.date===mon(today());
  return `<article class="hc vcard"><p class="hh">${svg('book',20)}Memory verse of the week</p>${v?`<p class="sub" style="margin:0">${esc(vWhen(v))}</p><p class="vref">${esc(v.verse)}</p>${v.verseText?`<p class="vfull">${esc(v.verseText)}</p>`:''}
  ${full()?`<div class="prog" role="img" aria-label="${k} of ${n} memorized"><i style="width:${n?Math.round(k/n*100):0}%"></i></div><p class="sub" style="margin:0">${k} of ${n} memorized</p>`:''}
- ${full()&&!isThis?`<p class="vnote">This week's verse isn't chosen yet. <button class="lnk" data-setverse>Choose it</button></p>`:''}
+ ${full()&&!isThis?`<p class="vnote">This week's verse isn't chosen yet. Pick one:</p><div class="vpick">${ideaBtns(mon(today()),3,'data-vpick')}</div><p class="sub" style="margin:6px 0 0"><button class="lnk vmore" data-vmore>More options</button> · <button class="lnk vmore" data-setverse>Write your own</button></p>`:''}
  <div class="vacts"><a class="btn hbtn" href="#scripture">Practise</a>${!full()&&mm?`<button class="btn ${mine?'':'p'}" data-memo="${v._c}:${esc(v.id)}:${esc(mm)}" aria-pressed="${!!mine}">${mine?'✓ I know it':'I know this verse'}</button>`:''}</div>`
- :`<p class="empty" style="padding:0">${full()?'No memory verse yet. Pick one for the group to learn this week.':'Your leader hasn\'t chosen this week\'s verse yet.'}</p>${full()?'<button class="btn p" data-setverse>Choose this week\'s verse</button>':''}`}</article>`}
+ :`<p class="empty" style="padding:0">${full()?'Pick a verse for the group to learn this week:':'Your leader hasn\'t chosen this week\'s verse yet.'}</p>${full()?`<div class="vpick">${ideaBtns(mon(today()),3,'data-vpick')}</div><p class="sub" style="margin:6px 0 0"><button class="lnk vmore" data-vmore>More options</button> · <button class="lnk vmore" data-setverse>Write your own</button></p>`:''}`}</article>`}
 function needsCard(){const all=remList(7),rs=all.slice(0,4),late=all.filter(r=>r.n<0).length;
  const what=r=>r.kind==='pray'?`Ask how it's going: ${r.title.replace(/^Ask how this is going: /,'')}`:r.title;
  return `<article class="hc"><p class="hh">${svg('bell',20)}Needs you this week${late?`<span class="lpill">${late} overdue</span>`:''}</p><ul class="l needs">${rs.map(r=>`<li><span class="av k-${r.kind}">${esc(r.kind==='verse'?'MV':ini(r.who))}</span><span class="grow"><span class="clamp">${esc(what(r))}</span>${r.kind==='pray'&&r.who?`<span class="sub">For ${esc(r.who)}</span>`:''}</span><span class="sub nw ${r.n<0?'late':''}">${esc(r.n<0?fd(r.date,{month:'short',day:'numeric'}):r.n===0?'Today':r.n===1?'Tomorrow':fd(r.date,{weekday:'short'}))}</span></li>`).join('')||'<li class="empty">You\'re all caught up.</li>'}</ul><a class="more" href="#reminders">All reminders${all.length>4?` (${all.length})`:''}</a></article>`}
@@ -612,8 +625,8 @@ function openForm(col,rec,preset){
   if(t==='sel')return `<label for="${id}">${l}<select id="${id}">${opt(o,v)}</select></label>`;
   if(t==='mem')return `<label for="${id}">${l}<select id="${id}" ${req?'required':''}><option value="">—</option>${byName().map(m=>`<option value="${esc(m.id)}" ${m.id===v?'selected':''}>${esc(m.name)}</option>`).join('')}</select></label>`;
   return `<label for="${id}">${l}<input id="${id}" type="${t}" value="${esc(v)}" ${req?'required':''}></label>`};
- $('#frm').innerHTML=`<h3>${rec?'Edit':'New'} ${sc.one}</h3>${sc.f.map(field).join('')}<div class="acts">${rec&&col!=='groups'?'<button type="button" class="btn del" id="fdel">Delete</button>':''}<button type="button" class="btn" id="fcancel" style="${rec&&col!=='groups'?'':'margin-left:auto'}">Cancel</button><button class="btn p">Save</button></div>`;
- $('#dlg').showModal();
+ $('#frm').innerHTML=`<h3>${rec?'Edit':'New'} ${sc.one}</h3>${col==='verses'?'<div id="videas"></div>':''}${sc.f.map(field).join('')}<div class="acts">${rec&&col!=='groups'?'<button type="button" class="btn del" id="fdel">Delete</button>':''}<button type="button" class="btn" id="fcancel" style="${rec&&col!=='groups'?'':'margin-left:auto'}">Cancel</button><button class="btn p">Save</button></div>`;
+ $('#dlg').showModal();if(col==='verses'){ui.vOff=0;fillIdeas()}
  setTimeout(()=>{const f=$('#frm input,#frm textarea,#frm select');f&&f.focus()},30);
 }
 $('#frm').addEventListener('submit',e=>{e.preventDefault();if(!editing)return;if(editing.custom){editing.custom();$('#dlg').close();return}
@@ -633,6 +646,10 @@ $('#frm').addEventListener('click',e=>{
 document.addEventListener('click',e=>{
  const ga=e.target.closest('[data-goatt]');if(ga){ui.att=ga.dataset.goatt}
  const b=e.target.closest('button,[role=button]');if(!b)return;const d=b.dataset;
+ if(d.vpick!=null){pickVerse(d.vpick);return}
+ if('vmore' in d){ui.vOff=(ui.vOff||0)+1;return render()}
+ if(d.vfill!=null){const v=MEMORY_VERSES.find(x=>x[0]===d.vfill);if(v){$('#f_verse').value=v[0];$('#f_verseText').value=v[2];$('#frm').querySelectorAll('.videa').forEach(x=>x.setAttribute('aria-pressed',x===b))}return}
+ if('vmoref' in d){ui.vOff=(ui.vOff||0)+1;fillIdeas();return}
  if(d.au){ui.auth=d.au;ui.aerr='';return render()}
  if('google' in d)return googleIn(b);
  if('verified' in d)return checkVerified(b);

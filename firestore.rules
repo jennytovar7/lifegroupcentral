@@ -143,9 +143,10 @@ service cloud.firestore {
         allow delete: if isFull(g) || (hasRole(g) && resource.data.get('byUser', '') == request.auth.uid);
       }
 
-      // Daily prayer check-in: everyone in the group sees who prayed; each person marks only their own days.
+      // Daily prayer check-in: each person marks and sees only their own days;
+      // church leadership and the group's Leader/Overseer see everyone's.
       match /praydays/{uid} {
-        allow read: if isMember(g);
+        allow read: if isManager(g) || (isMember(g) && request.auth.uid == uid);
         allow create, update: if isMember(g) && request.auth.uid == uid
           && request.resource.data.days is list && request.resource.data.days.size() <= 400
           && ((isAdmin() && !hasRole(g)) || request.resource.data.get('memberId', '') == myMemberId(g));

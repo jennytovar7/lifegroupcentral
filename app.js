@@ -1,7 +1,7 @@
 // Life Groups Central: church life group hub. Firebase Auth + Firestore, hosted as a static site.
-import { firebaseConfig } from './firebase-config.js?v=20261217b';
-import { SAMPLE } from './sample-data.js?v=20261217b';
-import { MEMORY_VERSES } from './memory-verses.js?v=20261217b';
+import { firebaseConfig } from './firebase-config.js?v=20261217c';
+import { SAMPLE } from './sample-data.js?v=20261217c';
+import { MEMORY_VERSES } from './memory-verses.js?v=20261217c';
 
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -233,8 +233,8 @@ const pdName=p=>p.id===me.id?'You':(mn(p.memberId)||p.name||'Someone');
 const last7=()=>[...Array(7)].map((_,i)=>addDays(today(),i-6));
 function weekDots(p,lbl){return `<div class="wdots" role="img" aria-label="${esc(lbl)}: prayed ${last7().filter(d=>prayedOn(p,d)).length} of the last 7 days">${last7().map(d=>`<span class="${prayedOn(p,d)?'on':''} ${d===today()?'td':''}"><i></i>${lbl===null?'':esc(fd(d,{weekday:'narrow'}))}</span>`).join('')}</div>`}
 function pdCard(){const p=myPD(),t=today(),done=prayedOn(p,t),n=streak(p);
- const who=st.praydays.filter(x=>x.id!==me.id&&prayedOn(x,t)).map(pdName);
- const others=who.length?(who.length<=2?who.join(' and '):`${who.slice(0,2).join(', ')} and ${who.length-2} other${who.length-2===1?'':'s'}`)+` prayed today`:'Be the first in your group to pray today';
+ const who=manager()?st.praydays.filter(x=>x.id!==me.id&&prayedOn(x,t)).map(pdName):[];
+ const others=who.length?(who.length<=2?who.join(' and '):`${who.slice(0,2).join(', ')} and ${who.length-2} other${who.length-2===1?'':'s'}`)+` prayed today`:manager()?'No one else has checked in today yet':'Only you and your leaders can see your check-ins';
  return `<article class="hc pday"><p class="hh">${svg('heart',20)}Daily prayer</p>
  <button class="pbtn" data-pday aria-pressed="${done}">${done?'<span class="tick" aria-hidden="true">✓</span>You prayed today':'I prayed today'}</button>
  ${weekDots(p,'Your week')}
@@ -245,7 +245,7 @@ async function togglePray(){if(!cur)return;const p=myPD(),t=today(),days=new Set
 function pdTeam(){const t=today(),rows=[...st.praydays].sort((a,b)=>pdName(a).localeCompare(pdName(b)));
  const n=rows.filter(p=>prayedOn(p,t)).length;
  return `<section class="panel"><div class="bar" style="margin-bottom:6px"><h3 style="margin-right:auto">Who's praying this week</h3><span class="sub">${n} prayed today</span></div>
- <ul class="l">${rows.map(p=>`<li><span class="av">${esc(ini(pdName(p)))}</span><span class="grow"><b>${esc(pdName(p))}</b>${streak(p)>=2?`<div class="sub">${streak(p)} days in a row</div>`:''}</span>${weekDots(p,pdName(p))}</li>`).join('')||'<li class="empty">No one has checked in yet. Everyone can mark their daily prayer on Home.</li>'}</ul></section>`}
+ <ul class="l">${rows.map(p=>`<li><span class="av">${esc(ini(pdName(p)))}</span><span class="grow"><b>${esc(pdName(p))}</b>${streak(p)>=2?`<div class="sub">${streak(p)} days in a row</div>`:''}</span>${weekDots(p,pdName(p))}</li>`).join('')||'<li class="empty">No one has checked in yet. Everyone can mark their daily prayer on Home. Only church leadership and this group\'s Leader/Overseer see this list.</li>'}</ul></section>`}
 function home(){const nm=nextMeeting(),v=curVerse();
  return `${homeHero()}<div class="hgrid">${verseCard(v)}${pdCard()}${gatherCard(nm)}${full()?needsCard():''}${prayCard()}</div>`}
 function openMe(){armed=false;editing={custom:()=>{}};const r=myRole();
@@ -608,7 +608,7 @@ function prayer(){
  const seg=[['Praying','Praying'],['Answered','Answered'],['all','All']].map(([k,l])=>`<button data-pf="${k}" aria-pressed="${ui.prayF===k}">${l}</button>`).join('');
  const list=st.prayers.filter(seeP).filter(p=>ui.prayF==='all'||(p.status||'Praying')===ui.prayF).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
  const days=s=>{const d=pd(s);return d?Math.max(0,Math.round((pd(today())-d)/864e5)):0};
- return `<div class="ptop2">${pdCard()}${full()?pdTeam():''}</div><div class="bar"><h2>Prayer log</h2><div class="seg">${seg}</div>${addBtn('prayers','Add request')}</div>
+ return `<div class="ptop2">${pdCard()}${manager()?pdTeam():''}</div><div class="bar"><h2>Prayer log</h2><div class="seg">${seg}</div>${addBtn('prayers','Add request')}</div>
  <section>${list.map(p=>`<div class="pr"><div><p style="font-size:18px">${editBtn('prayers',p,p.request)}</p><p class="sub">For ${esc(p.who||'—')}${p.by?' · shared by '+esc(mn(p.by)):''} · ${esc(fd(p.date))}${p.status!=='Answered'?` · praying ${days(p.date)} day${days(p.date)===1?'':'s'}`:''}</p></div>
   <div>${p.privacy==='Leaders and mentors only'?'<span class="tag">Leaders only</span> ':''}${p.status==='Answered'?'<span class="tag a">Answered</span>':canEditRec('prayers',p)?`<button class="btn s" data-ans="${esc(p.id)}">Mark answered</button>`:''}</div>${p.answer?`<div class="ans">${esc(p.answer)}</div>`:''}</div>`).join('')||'<p class="empty">No requests here.</p>'}</section>`;
 }
@@ -810,7 +810,7 @@ const parts={},unsubs={},subscribed={},watched=new Set();let rq=0;
 const later=()=>{if(rq)return;rq=requestAnimationFrame(()=>{rq=0;derive();render()})};
 function rebuild(col){const m=new Map();for(const p of Object.values(parts))if(p.col===col)for(const d of p.docs)m.set((d.gid||'')+'/'+d.id,d);raw[col]=[...m.values()]}
 function listen(key,col,q,gid,tries=0){if(unsubs[key])return;
- unsubs[key]=fb.fs.onSnapshot(q,s=>{parts[key]={col,docs:s.docs.map(d=>gid?{...d.data(),id:d.id,gid}:{...d.data(),id:d.id})};rebuild(col);later()},
+ unsubs[key]=fb.fs.onSnapshot(q,s=>{parts[key]={col,docs:(s.docs||(s.exists()?[s]:[])).map(d=>gid?{...d.data(),id:d.id,gid}:{...d.data(),id:d.id})};rebuild(col);later()},
   err=>{console.warn('Could not load',key,err.code);delete unsubs[key];delete parts[key];rebuild(col);later();
    if(err.code==='permission-denied'&&tries<3)setTimeout(()=>{if(!gid||(subscribed[gid]&&key.startsWith(subscribed[gid])))listen(key,col,q,gid,tries+1)},1500*(tries+1))})}
 function drop(prefix){for(const k of Object.keys(unsubs))if(k.startsWith(prefix)){try{unsubs[k]()}catch(e){}delete unsubs[k];const c=parts[k]?.col;delete parts[k];if(c)rebuild(c)}}
@@ -819,8 +819,11 @@ function subscribeGroup(gid){
  const real=me.lead?'leadership':myRoles[gid]?.role,mid=myRoles[gid]?.memberId||'',key=`g:${gid}:${real}:${mid}:`;
  if(subscribed[gid]===key)return;drop('g:'+gid+':');subscribed[gid]=key;if(!real)return;
  const F=fb.fs,c=n=>F.collection(fb.db,'groups',gid,n),L=(n,q,tag='')=>listen(key+n+tag,n,q||c(n),gid);
- if(['leadership','overseer','mentor'].includes(real)){for(const n of [...DATA,'roles','invites'])L(n);return}
- for(const n of ['members','weekly','library','praydays','verses','plan'])L(n);
+ // Daily prayer check-ins: leadership and the overseer see everyone's; everyone else sees only their own.
+ const myPray=()=>L('praydays',F.doc(fb.db,'groups',gid,'praydays',me.id),':mine');
+ if(['leadership','overseer'].includes(real)){for(const n of [...DATA,'roles','invites'])L(n);return}
+ if(real==='mentor'){for(const n of [...DATA,'roles','invites'])if(n!=='praydays')L(n);myPray();return}
+ for(const n of ['members','weekly','library','verses','plan'])L(n);myPray();
  L('prayers',F.query(c('prayers'),F.where('privacy','==','Whole group')),':pub');
  L('prayers',F.query(c('prayers'),F.where('byUser','==',me.id)),':mine');
  if(mid)L('growth',F.query(c('growth'),F.where('member','==',mid)));

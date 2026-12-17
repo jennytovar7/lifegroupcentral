@@ -46,9 +46,23 @@ service cloud.firestore {
       allow delete: if isAdmin() || (verified() && myEmail() == email);
     }
 
+    // ---------- group directory ----------
+    // memberships/{email}/groups/{groupId}: which groups a person belongs to or is invited to.
+    // Each person can read only their own list, so nobody else's groups are visible to them.
+    match /memberships/{email}/groups/{g} {
+      allow read: if isAdmin() || (verified() && myEmail() == email);
+      allow create, update: if email == email.lower() && isManager(g);
+      allow delete: if isManager(g) || (verified() && myEmail() == email);
+    }
+
     // ---------- groups ----------
+    // A group's name, day, time and place: only its own people (or someone invited to it) and church leadership.
+    function invitedTo(g) {
+      return verified() && exists(/databases/$(database)/documents/groups/$(g)/invites/$(myEmail()));
+    }
     match /groups/{g} {
-      allow read: if signedIn();
+      allow get: if isMember(g) || invitedTo(g);
+      allow list: if isAdmin();
       allow create, delete: if isAdmin();
       allow update: if isManager(g);
 

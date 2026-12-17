@@ -124,6 +124,11 @@ async function del(col,id){
  if(mode!=='live'){raw[col]=raw[col].filter(x=>!(x.id===id&&x.gid===(gid||undefined)));derive();render();return}
  try{const b=fb.fs.writeBatch(fb.db);b.delete(dref(col,gid,id));if(col==='members')b.delete(dref('contacts',gid,id));await b.commit()}catch(e){toast(errMsg(e),5000)}
 }
+// Group directory: memberships/{email}/groups/{gid} points people to the groups they belong to or are invited to,
+// so nobody needs to list every group (only church leadership can).
+const dirRef=(email,gid)=>fb.fs.doc(fb.db,'memberships',String(email).toLowerCase(),'groups',gid);
+async function dirAdd(email,gid){if(mode!=='live'||!email||!gid)return true;try{await fb.fs.setDoc(dirRef(email,gid),{gid,at:new Date().toISOString()});return true}catch(e){console.warn('dir',e.code);return false}}
+function dirDel(email,gid){if(mode!=='live'||!email||!gid)return;fb.fs.deleteDoc(dirRef(email,gid)).catch(()=>{})}
 async function put(col,gid,id,data){
  const r={...data,id};if(gid)r.gid=gid;
  if(mode!=='live'){upsert(col,r);derive();render();return true}
@@ -297,12 +302,13 @@ function openRole(id){const r=raw.roles.find(x=>x.id===id&&x.gid===cur);if(!r)re
  <p class="sub" style="margin:0">Linking lets disciples see their own growth journey and mark the weekly memory verse when they know it.</p>
  <div class="acts"><button type="button" class="btn del" id="rdel">Remove from group</button><button type="button" class="btn" id="fcancel">Cancel</button><button class="btn p">Save</button></div>`;
  $('#dlg').showModal();
- $('#rdel').addEventListener('click',async e=>{if(!armed){armed=true;e.target.textContent='Tap again to remove';return}$('#dlg').close();if(await remove('roles',cur,id))toast('Removed from the group')});
+ $('#rdel').addEventListener('click',async e=>{if(!armed){armed=true;e.target.textContent='Tap again to remove';return}$('#dlg').close();if(await remove('roles',cur,id)){dirDel(r.email,cur);toast('Removed from the group')}});
 }
 const okEmail=v=>/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
 async function invite(gid,email,role,memberId){
  email=String(email||'').trim().toLowerCase();if(!okEmail(email)){toast('Enter a valid email address');return false}
  if(raw.roles.some(r=>r.gid===gid&&(r.email||'').toLowerCase()===email)){toast('That person is already in this group. Use Change to update their role.',4500);return false}
+ await dirAdd(email,gid);
  const ok=await put('invites',gid,email,{role,memberId:memberId||'',email,by:me.name||'',date:today()});
  if(ok)toast(`Added ${email}. The app doesn't send emails: press Email invite next to their name to send the link.`,7000);return ok;
 }
@@ -725,7 +731,7 @@ document.addEventListener('click',e=>{
  if(d.open){setGroup(d.open);location.hash='home';render();return}
  if(d.role)return openRole(d.role);
  if(d.orole){const [g,id]=d.orole.split('~');setGroup(g);location.hash='people';setTimeout(()=>openRole(id),50);return}
- if(d.uninv){const [g,id]=d.uninv.includes('~')?d.uninv.split('~'):[cur,d.uninv];remove('invites',g,id).then(ok=>ok&&toast('Invite cancelled'));return}
+ if(d.uninv){const [g,id]=d.uninv.includes('~')?d.uninv.split('~'):[cur,d.uninv];remove('invites',g,id).then(ok=>{if(!ok)return;if(!raw.roles.some(r=>r.gid===g&&(r.email||'').toLowerCase()===id))dirDel(id,g);toast('Invite cancelled')});return}
  if(d.unlinv){remove('linvites',null,d.unlinv).then(ok=>ok&&toast('Invite cancelled'));return}
  if(d.unadmin){if(!b.dataset.armed){b.dataset.armed=1;b.textContent='Tap again to remove';return}remove('admins',null,d.unadmin).then(ok=>ok&&toast('Removed from church leadership'));return}
  if('copy' in d){navigator.clipboard?.writeText(appLink()).then(()=>toast('Link copied'),()=>toast(appLink(),6000));return}
@@ -807,7 +813,7 @@ function listen(key,col,q,gid,tries=0){if(unsubs[key])return;
   err=>{console.warn('Could not load',key,err.code);delete unsubs[key];delete parts[key];rebuild(col);later();
    if(err.code==='permission-denied'&&tries<3)setTimeout(()=>{if(!gid||(subscribed[gid]&&key.startsWith(subscribed[gid])))listen(key,col,q,gid,tries+1)},1500*(tries+1))})}
 function drop(prefix){for(const k of Object.keys(unsubs))if(k.startsWith(prefix)){try{unsubs[k]()}catch(e){}delete unsubs[k];const c=parts[k]?.col;delete parts[k];if(c)rebuild(c)}}
-function stopAll(){drop('');for(const k of Object.keys(subscribed))delete subscribed[k];watched.clear();myRoles={};for(const k of [...DATA,...OTHER])raw[k]=[];cur=null;me={id:null,name:'',email:'',lead:false,as:null}}
+function stopAll(){drop('');dirMig=false;for(const k of Object.keys(subscribed))delete subscribed[k];watched.clear();myRoles={};for(const k of [...DATA,...OTHER])raw[k]=[];cur=null;me={id:null,name:'',email:'',lead:false,as:null}}
 function subscribeGroup(gid){
  const real=me.lead?'leadership':myRoles[gid]?.role,mid=myRoles[gid]?.memberId||'',key=`g:${gid}:${real}:${mid}:`;
  if(subscribed[gid]===key)return;drop('g:'+gid+':');subscribed[gid]=key;if(!real)return;
@@ -837,6 +843,25 @@ function onGroups(){
  for(const gid of [...watched])if(!ids.has(gid)){watched.delete(gid);drop('g:'+gid+':');drop('me:'+gid);delete subscribed[gid];delete myRoles[gid]}
  for(const g of raw.groups){if(watched.has(g.id))continue;watched.add(g.id);if(me.lead)subscribeGroup(g.id);else watchRole(g.id)}
 }
+// Everyone except leadership finds their groups through their own directory entries.
+function watchDir(){
+ const F=fb.fs,docs={};let legacy=false;
+ const sync=()=>{raw.groups=Object.values(docs);onGroups();later()};
+ // Older rules allowed listing every group; fall back to that until the new rules and directory are in place.
+ const tryLegacy=()=>{if(legacy)return;legacy=true;unsubs['x:groups']=F.onSnapshot(F.collection(fb.db,'groups'),s=>{if(Object.keys(docs).length)return;raw.groups=s.docs.map(d=>({...d.data(),id:d.id}));onGroups();later()},()=>{})};
+ unsubs['x:dir']=F.onSnapshot(F.collection(fb.db,'memberships',me.email,'groups'),s=>{
+  const ids=new Set(s.docs.map(d=>d.id));
+  for(const k of Object.keys(unsubs))if(k.startsWith('x:gdoc:')&&!ids.has(k.slice(7))){try{unsubs[k]()}catch(e){}delete unsubs[k];delete docs[k.slice(7)]}
+  for(const gid of ids)if(!unsubs['x:gdoc:'+gid])unsubs['x:gdoc:'+gid]=F.onSnapshot(F.doc(fb.db,'groups',gid),d=>{if(d.exists())docs[gid]={...d.data(),id:gid};else delete docs[gid];sync()},()=>{delete unsubs['x:gdoc:'+gid];delete docs[gid];sync()});
+  if(!ids.size){sync();tryLegacy()}
+ },()=>tryLegacy());
+}
+// One-time: add directory entries for everyone already in a group or invited, from before the directory existed.
+let dirMig=false;
+async function dirMigrate(){if(dirMig)return;dirMig=true;const k='lgc-dir1-'+me.id;try{if(localStorage.getItem(k))return}catch(e){}
+ const F=fb.fs;try{for(const g of [...raw.groups]){const [r,i]=await Promise.all([F.getDocs(F.collection(fb.db,'groups',g.id,'roles')),F.getDocs(F.collection(fb.db,'groups',g.id,'invites'))]);
+  const b=F.writeBatch(fb.db);let n=0;for(const d of [...r.docs,...i.docs]){const em=String(d.data().email||'').toLowerCase();if(em){b.set(dirRef(em,g.id),{gid:g.id,at:new Date().toISOString()});n++}}if(n)await b.commit()}
+  try{localStorage.setItem(k,'1')}catch(e){}}catch(e){console.warn('directory update',e.code)}}
 async function startSession(u){
  const F=fb.fs;me={id:u.uid,name:u.displayName||(u.email||'').split('@')[0],email:(u.email||'').toLowerCase(),lead:false,as:null};
  const aref=F.doc(fb.db,'admins',me.id);
@@ -845,7 +870,8 @@ async function startSession(u){
  catch(e){mode='error';ui.aerr=e?.code==='unavailable'?'Check your internet connection.':'The database refused to open ('+(e?.code||e?.message)+'). Make sure Firestore is created and the security rules are published.';render();return}
  mode='live';
  if(me.lead){listen('x:admins','admins',F.collection(fb.db,'admins'));listen('x:linvites','linvites',F.collection(fb.db,'leadershipInvites'))}
- unsubs['x:groups']=F.onSnapshot(F.collection(fb.db,'groups'),s=>{raw.groups=s.docs.map(d=>({...d.data(),id:d.id}));onGroups();later()},err=>toast('Could not load groups: '+err.code,5000));
+ if(me.lead)unsubs['x:groups']=F.onSnapshot(F.collection(fb.db,'groups'),s=>{raw.groups=s.docs.map(d=>({...d.data(),id:d.id}));onGroups();later();dirMigrate()},err=>toast('Could not load groups: '+err.code,5000));
+ else watchDir();
  route();
 }
 const AERR={'auth/invalid-credential':"That email and password don't match. Try again or reset your password.",'auth/wrong-password':"That email and password don't match. Try again or reset your password.",'auth/user-not-found':"There's no account with that email yet. Create one instead.",'auth/invalid-email':"That email address doesn't look right.",'auth/email-already-in-use':"There's already an account with this email. Sign in instead.",'auth/weak-password':'Choose a password with at least 6 characters.','auth/too-many-requests':'Too many tries. Wait a few minutes and try again.','auth/network-request-failed':'No connection. Check your internet and try again.','auth/unauthorized-domain':"This website isn't allowed to sign in yet. In Firebase, add it under Authentication → Settings → Authorized domains.",'auth/operation-not-allowed':'This sign-in method is turned off. Turn it on in Firebase under Authentication → Sign-in method.','auth/popup-blocked':'Your browser blocked the sign-in window. Allow pop-ups for this site and try again.'};

@@ -113,17 +113,22 @@ service cloud.firestore {
       match /weekly/{id} {
         allow read: if isMember(g);
         allow create, delete: if isFull(g);
-        // Disciples and visitors may only tick who has memorized the week's verse.
-        allow update: if isFull(g) || (hasRole(g)
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memorized', 'updated']));
+        allow update: if isFull(g);
       }
       // Memory verse of the week, one per week (id = that week's Monday), not tied to a meeting.
       match /verses/{week} {
         allow read: if isMember(g);
         allow create, delete: if isFull(g);
-        // Disciples and visitors may only tick that they know it.
-        allow update: if isFull(g) || (hasRole(g)
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memorized', 'updated']));
+        allow update: if isFull(g);
+      }
+      // Who has memorized each week's verse, one document per member (id = member id).
+      // Each person sees and marks only their own; church leadership and the Leader/Overseer see everyone's.
+      function isMe(mid) { return hasRole(g) && myMemberId(g) != '' && myMemberId(g) == mid; }
+      match /memo/{mid} {
+        allow read: if isManager(g) || isMe(mid);
+        allow create, update: if (isManager(g) || isMe(mid))
+          && request.resource.data.weeks is list && request.resource.data.weeks.size() <= 600;
+        allow delete: if isManager(g);
       }
       // Assignments and food sign-ups, one document per kind and month.
       match /plan/{id} {

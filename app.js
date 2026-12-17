@@ -197,7 +197,7 @@ const dutyRows=w=>[['Host','host'],['Discussion lead','lead'],['Worship','worshi
 const dueTxt=t=>{if(!t.due)return'';const late=!t.done&&t.due<today();return `<span class="nw ${late?'late':'sub'}">${late?'Overdue · ':'Due '}${esc(fd(t.due))}</span>`};
 const editBtn=(col,r,label)=>canEditRec(col,r)?`<button class="lnk" data-edit="${col}:${esc(r.id)}">${esc(label)}</button>`:`<span class="ro">${esc(label)}</span>`;
 
-const ICON={home:'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',cal:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',users:'<circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M16 4a4 4 0 0 1 0 8M22 21c0-3-2-5-5-6"/>',sprout:'<path d="M12 21v-9M12 12C12 7 8 4 3 4c0 5 4 8 9 8zM12 14c0-4 3-7 8-7 0 4-3 7-8 7z"/>',heart:'<path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/>',bell:'<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/>',book:'<path d="M12 6C10 4.5 6 4 3 5v14c3-1 7-.5 9 1 2-1.5 6-2 9-1V5c-3-1-7-.5-9 1zM12 6v14"/>',grid:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>'};
+const ICON={chart:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',home:'<path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',cal:'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',users:'<circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M16 4a4 4 0 0 1 0 8M22 21c0-3-2-5-5-6"/>',sprout:'<path d="M12 21v-9M12 12C12 7 8 4 3 4c0 5 4 8 9 8zM12 14c0-4 3-7 8-7 0 4-3 7-8 7z"/>',heart:'<path d="M12 20s-7-4.5-7-10a4 4 0 0 1 7-2.5A4 4 0 0 1 19 10c0 5.5-7 10-7 10z"/>',bell:'<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4zM10 21h4"/>',book:'<path d="M12 6C10 4.5 6 4 3 5v14c3-1 7-.5 9 1 2-1.5 6-2 9-1V5c-3-1-7-.5-9 1zM12 6v14"/>',grid:'<rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/>'};
 const svg=(k,s=22)=>`<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[k]}</svg>`;
 const SECT=[['home','Home','Home','home',['home']],['meet','Gatherings','Meet','cal',['weekly','attendance','assign','food','tasks']],['people','People','People','users',['members','visitors','people']],['grow','Grow','Grow','sprout',['mygrowth','growth','scripture','library']],['prayer','Prayer','Prayer','heart',['prayer']]];
 const VLABEL={...Object.fromEntries(VIEWS),mygrowth:'My growth',people:'Group access',overview:'All groups'};
@@ -490,6 +490,65 @@ function gCard(x){const g=x.g,fl=[];
  <p class="gnums"><span><b>${x.act}</b> members</span><span><b>${x.rate==null?'–':x.rate+'%'}</b> come each week</span></p>
  ${fl.length?`<ul class="flags">${fl.slice(0,2).map(f=>`<li>${esc(f)}</li>`).join('')}${fl.length>2?`<li class="more1">and ${fl.length-2} more</li>`:''}</ul>`:''}
  <button class="btn s" data-open="${esc(g.id)}">Open group</button></article>`}
+
+// ---------- Reports (church leadership) ----------
+const RPER=[['4w','Last 4 weeks'],['month','This month'],['3m','Last 3 months'],['year','This year']];
+function rRange(){const t=today(),p=ui.rp||'3m';return [p==='4w'?addDays(t,-27):p==='month'?t.slice(0,8)+'01':p==='3m'?addDays(t,-90):t.slice(0,4)+'-01-01',t]}
+const pct=(a,b)=>b?Math.round(a/b*100):null;
+function rStats(g,from,to){return withGroup(g.id,()=>{const inR=d=>!!d&&d>=from&&d<=to;
+ const act=st.members.filter(m=>m.status!=='Inactive'),meets=taken().filter(w=>inR(w.date)),n=meets.length;
+ const mem=meets.reduce((s,w)=>s+(w.present||[]).length,0),att=meets.reduce((s,w)=>s+tot(w),0);
+ const pr=st.prayers.filter(p=>inR(p.date)),vw=vWeeks().filter(v=>inR(v.date));
+ const byWeek={};for(const w of meets){const k=mon(w.date);byWeek[k]=(byWeek[k]||0)+tot(w)}
+ return{g,leaders:act.filter(m=>m.role==='Leader/Overseer').map(m=>m.name).join(', '),act:act.length,n,att,mem,
+  avg:n?Math.round(att/n*10)/10:null,rate:n&&act.length?Math.round(mem/n/act.length*100):null,
+  vchk:meets.reduce((s,w)=>s+(w.vpresent||[]).length+(+w.guests||0),0),vis:st.visitors.filter(v=>inR(v.first)).length,
+  newm:st.members.filter(m=>inR(m.joined)).length,req:pr.length,ans:pr.filter(p=>p.status==='Answered').length,
+  pdays:st.praydays.reduce((s,p)=>s+(p.days||[]).filter(inR).length,0),prayed:st.praydays.filter(p=>(p.days||[]).some(inR)).length,
+  vset:vw.length,memo:vw.reduce((s,v)=>s+(v.memorized||[]).length,0),miles:st.growth.filter(e=>e.kind==='Milestone'&&inR(e.date)).length,
+  stages:STAGES.map(x=>act.filter(m=>(m.stage||'Connect')===x).length),byWeek}})}
+function rWeeks(from,to){const out=[];for(let d=mon(from);d<=to;d=addDays(d,7))out.push(d);return out}
+function reports(){
+ const all=myGroups();if(ui.rg&&!all.some(g=>g.id===ui.rg))ui.rg='';
+ const gs=ui.rg?all.filter(g=>g.id===ui.rg):all,[from,to]=rRange(),rs=gs.map(g=>rStats(g,from,to)),S=k=>rs.reduce((a,x)=>a+(+x[k]||0),0);
+ const n=S('n'),act=S('act'),wks=rWeeks(from,to),per=RPER.find(x=>x[0]===(ui.rp||'3m'))[1];
+ const memRate=rs.reduce((a,x)=>a+(x.n?x.mem/x.n:0),0),rate=pct(memRate,rs.filter(x=>x.n).reduce((a,x)=>a+x.act,0));
+ const avg=Math.round(rs.reduce((a,x)=>a+(x.avg||0),0)*10)/10;
+ const tile=(v,l,sub)=>`<div class="rtile"><b>${v}</b><span>${l}</span>${sub?`<small>${sub}</small>`:''}</div>`;
+ const head=`<div class="bar"><h2>Reports</h2><div class="row noprint"><button class="btn" data-rcsv>Download spreadsheet</button><button class="btn" data-rprint>Print</button></div></div>
+ <div class="rfil noprint"><div class="seg" role="group" aria-label="Time period">${RPER.map(([k,l])=>`<button class="${(ui.rp||'3m')===k?'on':''}" aria-pressed="${(ui.rp||'3m')===k}" data-rp="${k}">${l}</button>`).join('')}</div>
+ <label class="rg">Groups<select id="rg"><option value="">All groups (${all.length})</option>${all.map(g=>`<option value="${esc(g.id)}" ${g.id===ui.rg?'selected':''}>${esc(g.name)}</option>`).join('')}</select></label></div>
+ <p class="sub rper">${esc(per)}: ${esc(fd(from,{month:'short',day:'numeric',year:'numeric'}))} to ${esc(fd(to,{month:'short',day:'numeric',year:'numeric'}))} · ${gs.length===all.length?`all ${all.length} group${all.length===1?'':'s'}`:esc(gs[0]?.name||'')}</p>`;
+ if(!gs.length)return head+'<p class="empty">No groups yet. Create a group to see reports.</p>';
+ const tiles=`<div class="rtiles">${tile(n,'Gatherings held')}${tile(n?avg:'–','Average attendance','per week, all groups together')}${tile(rate==null?'–':rate+'%','Members attending',`of ${act} active members`)}
+ ${tile(S('vis'),'New visitors',`${S('vchk')} visitor check-ins`)}${tile(S('newm'),'New members')}${tile(S('miles'),'Growth milestones','discipleship steps taken')}
+ ${tile(S('pdays'),'Daily prayer check-ins',`${S('prayed')} of ${act} people prayed`)}${tile(S('memo'),'Verses memorized',`${S('vset')} weekly verses set`)}</div>`;
+ // weekly attendance chart (one series)
+ const vals=wks.map(w=>rs.reduce((a,x)=>a+(x.byWeek[w]||0),0)),mx=Math.max(1,...vals),H=160,W=matchMedia('(max-width:640px)').matches?340:800,bw=Math.min(18,W/wks.length-6),step=W/wks.length;
+ const ticks=[0,Math.ceil(mx/2),mx];
+ const chart=`<section class="panel"><h3>Weekly attendance</h3><p class="sub" style="margin-top:0">Everyone checked in each week: members, visitors and guests${gs.length>1?', all groups together':''}. Hover or tap a bar for the number.</p>
+ <div class="rchart"><svg viewBox="-34 -8 ${W+40} ${H+34}" role="img" aria-label="Weekly attendance, ${wks.length} weeks">${ticks.map(t=>`<line x1="0" x2="${W}" y1="${H-t/mx*H}" y2="${H-t/mx*H}" class="gl"/><text x="-8" y="${H-t/mx*H+4}" text-anchor="end" class="ax">${t}</text>`).join('')}
+ ${wks.map((w,i)=>{const h=vals[i]/mx*H,x=i*step+(step-bw)/2,lab=`Week of ${fd(w)}: ${vals[i]} ${vals[i]?'people':'(no attendance taken)'}`;return `<g class="rb" tabindex="0" aria-label="${esc(lab)}"><title>${esc(lab)}</title><rect x="${i*step}" y="0" width="${step}" height="${H}" fill="transparent"/>${vals[i]?`<path d="M${x},${H}V${H-h+4}q0,-4 4,-4h${bw-8}q4,0 4,4V${H}z" class="bar1"/>`:`<rect x="${x}" y="${H-2}" width="${bw}" height="2" class="bar0"/>`}${(i%Math.ceil(wks.length/8)===0)?`<text x="${i*step+step/2}" y="${H+18}" text-anchor="middle" class="ax">${esc(fd(w))}</text>`:''}</g>`}).join('')}</svg></div></section>`;
+ // by group table
+ const cell=(l,v)=>`<td data-l="${l}">${v}</td>`,tot1=x=>x==null?'–':x;
+ const table=`<section class="panel"><h3>By group</h3><div class="rtab"><table class="stack"><thead><tr><th>Group</th><th>Active members</th><th>Gatherings</th><th>Avg attendance</th><th>Members attending</th><th>New visitors</th><th>New members</th><th>Prayed daily</th><th>Verses memorized</th><th>Milestones</th></tr></thead><tbody>
+ ${rs.map(x=>`<tr><td data-l="Group"><button class="lnk" data-open="${esc(x.g.id)}"><b>${esc(x.g.name||'Untitled group')}</b></button>${x.leaders?`<div class="sub">${esc(x.leaders)}</div>`:''}</td>${cell('Active members',x.act)}${cell('Gatherings',x.n)}${cell('Avg attendance',tot1(x.avg))}${cell('Members attending',x.rate==null?'–':x.rate+'%')}${cell('New visitors',x.vis)}${cell('New members',x.newm)}${cell('Prayed daily',`${x.prayed} of ${x.act}`)}${cell('Verses memorized',x.memo)}${cell('Milestones',x.miles)}</tr>`).join('')}
+ ${rs.length>1?`<tr class="rtot"><td data-l="Group"><b>All groups</b></td>${cell('Active members',act)}${cell('Gatherings',n)}${cell('Avg attendance',n?avg:'–')}${cell('Members attending',rate==null?'–':rate+'%')}${cell('New visitors',S('vis'))}${cell('New members',S('newm'))}${cell('Prayed daily',`${S('prayed')} of ${act}`)}${cell('Verses memorized',S('memo'))}${cell('Milestones',S('miles'))}</tr>`:''}</tbody></table></div>
+ <p class="sub" style="margin-bottom:0">"Members attending" is the share of active members at a typical gathering. Groups with no attendance taken in this period show –.</p></section>`;
+ // stages
+ const tS=STAGES.map((_,i)=>rs.reduce((a,x)=>a+x.stages[i],0));
+ const sbar=(arr,lab)=>{const t=arr.reduce((a,b)=>a+b,0)||1;return `<div class="sbar" role="img" aria-label="${esc(lab)}: ${STAGES.map((x,i)=>`${x} ${arr[i]}`).join(', ')}">${arr.map((v,i)=>v?`<span style="flex:${v/t};background:${STC[i]}" title="${esc(STAGES[i])}: ${v}"></span>`:'').join('')}</div>`};
+ const stages=`<section class="panel"><h3>Discipleship stages today</h3><p class="sub" style="margin-top:0">Where active members are on the growth track right now.</p>
+ <ul class="slg">${STAGES.map((x,i)=>`<li><i style="background:${STC[i]}"></i>${x} <b>${tS[i]}</b></li>`).join('')}</ul>
+ ${rs.length>1?`<div class="srow"><span><b>All groups</b></span>${sbar(tS,'All groups')}</div>`:''}${rs.map(x=>`<div class="srow"><span>${esc(x.g.name)}</span>${sbar(x.stages,x.g.name)}</div>`).join('')}</section>`;
+ return head+tiles+chart+table+stages;
+}
+function reportCSV(){const all=myGroups(),gs=ui.rg?all.filter(g=>g.id===ui.rg):all,[from,to]=rRange(),rs=gs.map(g=>rStats(g,from,to));
+ const q=v=>{const t=String(v??'');return /[",\n]/.test(t)?'"'+t.replace(/"/g,'""')+'"':t};
+ const H=['Group','Leaders','Active members','Gatherings','Total attendance','Average attendance','Members attending %','New visitors','Visitor check-ins','New members','Daily prayer check-ins','People who prayed','Weekly verses set','Verses memorized','Prayer requests','Answered','Milestones',...STAGES];
+ const rows=rs.map(x=>[x.g.name,x.leaders,x.act,x.n,x.att,x.avg??'',x.rate??'',x.vis,x.vchk,x.newm,x.pdays,x.prayed,x.vset,x.memo,x.req,x.ans,x.miles,...x.stages]);
+ const csv=[[`Life Groups Central report ${from} to ${to}`],H,...rows].map(r=>r.map(q).join(',')).join('\r\n');
+ const a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+csv],{type:'text/csv'}));a.download=`life-groups-report-${from}-to-${to}.csv`;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
 function overview(){
  const gs=myGroups().map(gStats),sum=k=>gs.reduce((s,x)=>s+(+x[k]||0),0);
  const wk=Math.round(gs.reduce((s,x)=>s+(typeof x.avg==='number'?x.avg:0),0));
@@ -554,7 +613,7 @@ function visitors(){
  return `<div class="bar"><h2>Visitor connections</h2>${addBtn('visitors','Add visitor')}</div><div class="board">${cols}</div>`;
 }
 
-const R={overview,home,mygrowth,people,reminders,members,tasks,weekly,attendance,assign,food,growth,scripture,library,prayer,visitors};
+const R={overview,reports,home,mygrowth,people,reminders,members,tasks,weekly,attendance,assign,food,growth,scripture,library,prayer,visitors};
 const book=`<svg viewBox="0 0 320 210" aria-hidden="true"><g stroke="#f2d9a0" stroke-width="2" stroke-linecap="round">${[...Array(9)].map((_,i)=>{const a=(-160+i*17.5)*Math.PI/180;return `<line class="ray" x1="${160+Math.cos(a)*52}" y1="${78+Math.sin(a)*52}" x2="${160+Math.cos(a)*78}" y2="${78+Math.sin(a)*78}" style="animation-delay:${i*.3}s" opacity=".6"/>`}).join('')}</g>
 <ellipse cx="160" cy="196" rx="140" ry="9" fill="#0f2440" opacity=".55"/>
 <path d="M160 90C124 74 66 72 20 86V190C66 178 124 180 160 196Z" fill="#f8fafd"/><path d="M160 90C196 74 254 72 300 86V190C254 178 196 180 160 196Z" fill="#dde6f2"/>
@@ -584,13 +643,13 @@ function render(){
   return;
  }
  document.body.classList.remove('bare');$('#heroWrap').innerHTML='';
- const g=group(),mg=myGroups(),ov=view==='overview';
+ const g=group(),mg=myGroups(),ov=view==='overview'||view==='reports';
  if(!ov&&cur&&!allowed().includes(view))view='home';
  const al=allowed(),due=cur&&full()?remList(0).length:0;
  const secs=cur?SECT.filter(s=>s[4].some(v=>al.includes(v))):[],first=s=>s[4].find(v=>al.includes(v));
  const cs=ov?null:SECT.find(s=>s[4].includes(view));
  const cur$=k=>k?'aria-current="page"':'';
- $('#nav').innerHTML=(isLead()?`<a href="#overview" ${cur$(ov)}>${svg('grid')}All groups</a>`:'')+secs.map(s=>`<a href="#${first(s)}" ${cur$(cs===s)}>${svg(s[3])}${s[1]}</a>`).join('');
+ $('#nav').innerHTML=(isLead()?`<a href="#overview" ${cur$(view==='overview')}>${svg('grid')}All groups</a><a href="#reports" ${cur$(view==='reports')}>${svg('chart')}Reports</a>`:'')+secs.map(s=>`<a href="#${first(s)}" ${cur$(cs===s)}>${svg(s[3])}${s[1]}</a>`).join('');
  const tabs=[...secs];$('#tabs').style.setProperty('--n',tabs.length||1);
  $('#tabs').innerHTML=tabs.map(s=>`<a href="#${first(s)}" ${cur$(cs===s)}>${svg(s[3],24)}${s[2]}</a>`).join('');
  const gpick=(mg.length>1||(isLead()&&mg.length))?`<select class="gsel" data-gsel aria-label="Choose group">${isLead()?`<option value="" ${ov?'selected':''}>All groups</option>`:''}${mg.map(x=>`<option value="${esc(x.id)}" ${x.id===cur&&!ov?'selected':''}>${esc(x.name)}</option>`).join('')}</select>`:'';
@@ -600,15 +659,15 @@ function render(){
  const bell=cur&&!ov&&full()?`<a href="#reminders" class="bell" aria-label="Reminders${due?', '+due+' due':''}">${svg('bell')}${due?`<span class="cnt">${due}</span>`:''}</a>`:'';
  const isHome=view==='home'&&cur;
  $('#dtop').hidden=!isHome&&!bell;$('#dtop').innerHTML=`<div class="grow">${isHome?`<p>${esc(new Date().toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'}))}</p><h1>${esc(greet())}</h1>`:''}</div>${bell}`;
- $('#ptop').innerHTML=`<button class="pav" data-me aria-label="Your account">${esc(ini(me.name||'You'))}</button><div class="grow">${gpick||`<div class="gn">${esc(g.name||'')}</div>`}<b>${esc(isHome?greet():ov?'All groups':cs?.[1]||VLABEL[view]||'')}</b></div>${bell}`;
+ $('#ptop').innerHTML=`<button class="pav" data-me aria-label="Your account">${esc(ini(me.name||'You'))}</button><div class="grow">${gpick||`<div class="gn">${esc(g.name||'')}</div>`}<b>${esc(isHome?greet():view==='reports'?'Reports':ov?'All groups':cs?.[1]||VLABEL[view]||'')}</b></div>${bell}`;
  let note='';
  if(me.as)note=`<div class="note"><span>You're seeing this group as a <b>${RLABEL[me.as]}</b> would.</span><button class="btn s" data-as="">Back to leadership view</button></div>`;
  else if(!(isHome||ov));
  else if(mode==='preview')note=`<div class="note"><span>Demo mode, shown as church leadership. Changes here are not kept.</span></div>`;
  else if(mode==='live'&&isLead()&&[...DATA,'groups'].some(k=>raw[k].some(r=>r.sample)))note=`<div class="note"><span>Sample groups are filled in so you can see how everything works. Clear them when you're ready to add your real groups.</span><button class="btn s" data-clear>Clear sample data</button></div>`;
  const sv=cs?cs[4].filter(v=>al.includes(v)&&(v!=='tasks'||view==='tasks')):[];
- const subt=sv.length>1?`<nav class="subt" aria-label="${esc(cs[1])}">${sv.map(v=>`<a href="#${v}" ${cur$(v===view)}>${esc(VLABEL[v])}</a>`).join('')}</nav>`:'';
- const body=ov&&isLead()?overview():cur?R[view]():noGroup();
+ const subt=ov&&isLead()?`<nav class="subt ovt" aria-label="Church leadership"><a href="#overview" ${cur$(view==='overview')}>All groups</a><a href="#reports" ${cur$(view==='reports')}>Reports</a></nav>`:sv.length>1?`<nav class="subt" aria-label="${esc(cs[1])}">${sv.map(v=>`<a href="#${v}" ${cur$(v===view)}>${esc(VLABEL[v])}</a>`).join('')}</nav>`:'';
+ const body=ov&&isLead()?(view==='reports'?reports():overview()):cur?R[view]():noGroup();
  $('#view').innerHTML=isHome?body+(note?`<div style="margin-top:22px">${note}</div>`:''):note+subt+body;
  if(aid){const el=document.getElementById(aid);if(el){el.focus();try{if(sel!=null)el.setSelectionRange(sel,sel)}catch(e){}}}
 }
@@ -650,6 +709,9 @@ document.addEventListener('click',e=>{
  if('vmore' in d){ui.vOff=(ui.vOff||0)+1;return render()}
  if(d.vfill!=null){const v=MEMORY_VERSES.find(x=>x[0]===d.vfill);if(v){$('#f_verse').value=v[0];$('#f_verseText').value=v[2];$('#frm').querySelectorAll('.videa').forEach(x=>x.setAttribute('aria-pressed',x===b))}return}
  if('vmoref' in d){ui.vOff=(ui.vOff||0)+1;fillIdeas();return}
+ if(d.rp){ui.rp=d.rp;return render()}
+ if('rcsv' in d){reportCSV();return}
+ if('rprint' in d){window.print();return}
  if(d.au){ui.auth=d.au;ui.aerr='';return render()}
  if('google' in d)return googleIn(b);
  if('verified' in d)return checkVerified(b);
@@ -702,7 +764,7 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.classList?.contains('w')){e.preventDefault();e.target.classList.toggle('on')}});
 document.addEventListener('input',e=>{if(e.target.id==='q'){ui.q=e.target.value;const t=$('#mrows');if(t)t.innerHTML=memberRows()}});
-document.addEventListener('change',e=>{if(e.target.matches?.('[data-gsel]')){const v=e.target.value;if(!v){location.hash='overview'}else{setGroup(v);if(view==='overview')location.hash='home';else render()}}if(e.target.id==='rf'){ui.role=e.target.value;render()}if(e.target.id==='gm'){ui.gm=e.target.value;render()}if(e.target.id==='am'){ui.att=e.target.value;render()}if(e.target.matches?.('[data-plan]')){const [k,m,d,r]=e.target.dataset.plan.split('|');setPlan(k,m,d,r,e.target.value);toast('Saved')}if(e.target.id==='rk'){ui.kind=e.target.value;render()}});
+document.addEventListener('change',e=>{if(e.target.matches?.('[data-gsel]')){const v=e.target.value;if(!v){location.hash='overview'}else{setGroup(v);if(view==='overview'||view==='reports')location.hash='home';else render()}}if(e.target.id==='rg'){ui.rg=e.target.value;render()}if(e.target.id==='rf'){ui.role=e.target.value;render()}if(e.target.id==='gm'){ui.gm=e.target.value;render()}if(e.target.id==='am'){ui.att=e.target.value;render()}if(e.target.matches?.('[data-plan]')){const [k,m,d,r]=e.target.dataset.plan.split('|');setPlan(k,m,d,r,e.target.value);toast('Saved')}if(e.target.id==='rk'){ui.kind=e.target.value;render()}});
 document.addEventListener('submit',async e=>{
  const f=e.target;if(!['authf','invf','oinvf','linvf'].includes(f.id))return;e.preventDefault();
  const btn=f.querySelector('button.p');
@@ -807,7 +869,7 @@ async function onUser(u){
  mode='loading';render();await startSession(u);if(n!==session)return;
 }
 
-function route(){const h=location.hash.slice(1);view=(R[h]&&(h!=='overview'||isLead()))?h:'home';render();window.scrollTo(0,0);$('#nav [aria-current]')?.scrollIntoView({block:'nearest',inline:'center'})}
+function route(){const h=location.hash.slice(1);view=(R[h]&&(!['overview','reports'].includes(h)||isLead()))?h:'home';render();window.scrollTo(0,0);$('#nav [aria-current]')?.scrollIntoView({block:'nearest',inline:'center'})}
 addEventListener('hashchange',route);
 function demoPD(){let seed=7;const rnd=()=>(seed=(seed*9301+49297)%233280)/233280;
  return SAMPLE.members.filter(m=>m.status!=='Inactive'&&rnd()<.85).map(m=>{const r=.45+rnd()*.5,days=[];for(let i=0;i<21;i++)if(rnd()<r)days.push(addDays(today(),-i));return{id:'demo-'+m.id,gid:m.gid,memberId:m.id,name:m.name,days:days.sort()}})}

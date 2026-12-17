@@ -1,7 +1,7 @@
 // Life Groups Central: church life group hub. Firebase Auth + Firestore, hosted as a static site.
-import { firebaseConfig } from './firebase-config.js';
-import { SAMPLE } from './sample-data.js';
-import { MEMORY_VERSES } from './memory-verses.js';
+import { firebaseConfig } from './firebase-config.js?v=20261217';
+import { SAMPLE } from './sample-data.js?v=20261217';
+import { MEMORY_VERSES } from './memory-verses.js?v=20261217';
 
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -658,7 +658,7 @@ function render(){
  $('#nav').innerHTML=(isLead()?`<a href="#overview" ${cur$(view==='overview')}>${svg('grid')}All groups</a><a href="#reports" ${cur$(view==='reports')}>${svg('chart')}Reports</a>`:'')+secs.map(s=>`<a href="#${first(s)}" ${cur$(cs===s)}>${svg(s[3])}${s[1]}</a>`).join('');
  const tabs=[...secs];$('#tabs').style.setProperty('--n',tabs.length||1);
  $('#tabs').innerHTML=tabs.map(s=>`<a href="#${first(s)}" ${cur$(cs===s)}>${svg(s[3],24)}${s[2]}</a>`).join('');
- const gpick=(mg.length>1||(isLead()&&mg.length))?`<select class="gsel" data-gsel aria-label="Choose group">${isLead()?`<option value="" ${ov?'selected':''}>All groups</option>`:''}${mg.map(x=>`<option value="${esc(x.id)}" ${x.id===cur&&!ov?'selected':''}>${esc(x.name)}</option>`).join('')}</select>`:'';
+ const gpick=(mg.length>1||(isLead()&&mg.length))?`<select class="gsel" data-gsel aria-label="Choose group">${isLead()?`<option value="" ${view==='overview'?'selected':''}>All groups</option><option value="#reports" ${view==='reports'?'selected':''}>Reports</option>`:''}${mg.map(x=>`<option value="${esc(x.id)}" ${x.id===cur&&!ov?'selected':''}>${esc(x.name)}</option>`).join('')}</select>`:'';
  const r=myRole(),meta=cur&&!ov?[r&&RLABEL[r],[g.day&&g.day+'s',g.time].filter(Boolean).join(' · ')].filter(Boolean).join(' · '):'';
  $('#sgrp').innerHTML=mg.length?`<div class="gcard">${gpick||`<b>${esc(mg[0].name)}</b>`}${meta?`<span>${esc(meta)}</span>`:''}${cur&&!ov&&manager()?'<button class="lnk" data-settings>Group settings</button>':''}</div>`:'';
  $('#acct').innerHTML=mode==='live'?`<span>${esc(me.name)}</span><button data-signout>Sign out</button>`:'<span>Demo mode</span>';
@@ -770,7 +770,7 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.classList?.contains('w')){e.preventDefault();e.target.classList.toggle('on')}});
 document.addEventListener('input',e=>{if(e.target.id==='q'){ui.q=e.target.value;const t=$('#mrows');if(t)t.innerHTML=memberRows()}});
-document.addEventListener('change',e=>{if(e.target.matches?.('[data-gsel]')){const v=e.target.value;if(!v){location.hash='overview'}else{setGroup(v);if(view==='overview'||view==='reports')location.hash='home';else render()}}if(e.target.id==='rg'){ui.rg=e.target.value;render()}if(e.target.id==='rf'){ui.role=e.target.value;render()}if(e.target.id==='gm'){ui.gm=e.target.value;render()}if(e.target.id==='am'){ui.att=e.target.value;render()}if(e.target.matches?.('[data-plan]')){const [k,m,d,r]=e.target.dataset.plan.split('|');setPlan(k,m,d,r,e.target.value);toast('Saved')}if(e.target.id==='rk'){ui.kind=e.target.value;render()}});
+document.addEventListener('change',e=>{if(e.target.matches?.('[data-gsel]')){const v=e.target.value;if(v==='#reports'){location.hash='reports'}else if(!v){location.hash='overview'}else{setGroup(v);if(view==='overview'||view==='reports')location.hash='home';else render()}}if(e.target.id==='rg'){ui.rg=e.target.value;render()}if(e.target.id==='rf'){ui.role=e.target.value;render()}if(e.target.id==='gm'){ui.gm=e.target.value;render()}if(e.target.id==='am'){ui.att=e.target.value;render()}if(e.target.matches?.('[data-plan]')){const [k,m,d,r]=e.target.dataset.plan.split('|');setPlan(k,m,d,r,e.target.value);toast('Saved')}if(e.target.id==='rk'){ui.kind=e.target.value;render()}});
 document.addEventListener('submit',async e=>{
  const f=e.target;if(!['authf','invf','oinvf','linvf'].includes(f.id))return;e.preventDefault();
  const btn=f.querySelector('button.p');

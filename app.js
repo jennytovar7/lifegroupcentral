@@ -1,7 +1,7 @@
 // Life Groups Central: church life group hub. Firebase Auth + Firestore, hosted as a static site.
-import { firebaseConfig } from './firebase-config.js?v=20261217';
-import { SAMPLE } from './sample-data.js?v=20261217';
-import { MEMORY_VERSES } from './memory-verses.js?v=20261217';
+import { firebaseConfig } from './firebase-config.js?v=20261217b';
+import { SAMPLE } from './sample-data.js?v=20261217b';
+import { MEMORY_VERSES } from './memory-verses.js?v=20261217b';
 
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -674,7 +674,8 @@ function render(){
  const sv=cs?cs[4].filter(v=>al.includes(v)&&(v!=='tasks'||view==='tasks')):[];
  const subt=ov&&isLead()?`<nav class="subt ovt" aria-label="Church leadership"><a href="#overview" ${cur$(view==='overview')}>All groups</a><a href="#reports" ${cur$(view==='reports')}>Reports</a></nav>`:sv.length>1?`<nav class="subt" aria-label="${esc(cs[1])}">${sv.map(v=>`<a href="#${v}" ${cur$(v===view)}>${esc(VLABEL[v])}</a>`).join('')}</nav>`:'';
  const body=ov&&isLead()?(view==='reports'?reports():overview()):cur?R[view]():noGroup();
- $('#view').innerHTML=isHome?body+(note?`<div style="margin-top:22px">${note}</div>`:''):note+subt+body;
+ const leadBar=isHome&&isLead()?`<nav class="leadbar" aria-label="Church leadership"><span>${svg('grid',18)}Leadership</span><a class="btn s" href="#overview">All groups</a><a class="btn s" href="#reports">Reports</a></nav>`:'';
+ $('#view').innerHTML=isHome?(me.as?note:'')+leadBar+body+(note&&!me.as?`<div style="margin-top:22px">${note}</div>`:''):note+subt+body;
  if(aid){const el=document.getElementById(aid);if(el){el.focus();try{if(sel!=null)el.setSelectionRange(sel,sel)}catch(e){}}}
 }
 
